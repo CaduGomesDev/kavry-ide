@@ -947,3 +947,23 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .search-box input, .search-box input:focus { border: none; box-shadow: none; outline: none; background: transparent; }
 .tb-weather { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--fg); cursor: default; white-space: nowrap; }
 .tb-weather-icon { font-size: 15px; line-height: 1; }
+
+/* Preferências → Versões */
+.versions { display: flex; flex-direction: column; gap: 14px; }
+.versions-current { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; }
+.versions-current > div { display: flex; flex-direction: column; }
+.versions-current strong { font-size: 18px; }
+.versions-current .spacer { flex: 1; }
+.versions-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok, #3ecf7f); font-size: 13px; }
+.versions-current button, .versions-new button { display: inline-flex; align-items: center; gap: 6px; }
+.versions-new { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.versions-new > div { flex: 1; }
+.versions-new p { margin: 4px 0 0; white-space: pre-line; font-size: 13px; }
+.versions-bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.versions-bar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.versions-history { display: flex; flex-direction: column; gap: 10px; }
+.versions-item { padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; }
+.versions-item-head { display: flex; align-items: center; gap: 8px; }
+.versions-item-head .spacer { flex: 1; }
+.versions-tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; color: var(--accent); border: 1px solid var(--accent); }
+.versions-item ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }

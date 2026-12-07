@@ -4,14 +4,16 @@ import { ThemeChoice, themeChoice } from "../theme";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 import { NumberStepper } from "./NumberStepper";
+import { VersionsPanel } from "./VersionsPanel";
 
-type SectionId = "appearance" | "editor" | "ai" | "connections";
+type SectionId = "appearance" | "editor" | "ai" | "connections" | "versions";
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: "appearance", label: "Aparência" },
   { id: "editor", label: "Editor" },
   { id: "ai", label: "IA e terminais" },
   { id: "connections", label: "Conexões" },
+  { id: "versions", label: "Versões" },
 ];
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
@@ -261,6 +263,11 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importProfiles(f); e.target.value = ""; }} />
         </div>
       ),
+    },
+    {
+      section: "versions", title: "Atualizações", wide: true, keywords: "versão update atualizar novidades changelog",
+      desc: "Ao abrir esta seção, o Kavry procura uma versão nova. A atualização é baixada, instalada e o app reinicia sozinho.",
+      control: <VersionsPanel />,
     },
   ];
 
