@@ -9,7 +9,7 @@ import {
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { listen } from "@tauri-apps/api/event";
-import { api, McpInfo, McpUiRequest, Profile, quoteIdent, Settings } from "./api";
+import { api, McpInfo, McpUiRequest, Profile, Settings } from "./api";
 import { AgentConfirm, AgentConfirmRequest } from "./components/AgentConfirm";
 import { Sidebar } from "./components/Sidebar";
 import { ConnectionDialog } from "./components/ConnectionDialog";
@@ -24,6 +24,11 @@ import { Command, CommandPalette, ShortcutsModal } from "./components/CommandPal
 import { onOpenTerminal } from "./terminalBus";
 import { Workbench, WorkbenchContext } from "./workbench/context";
 import { QueryPanel, QueryParams } from "./workbench/QueryPanel";
+import { ComparePanel, CompareParams } from "./workbench/ComparePanel";
+import { MonitorPanel, MonitorParams } from "./workbench/MonitorPanel";
+import { ErPanel, ErParams, OPEN_TABLE_EVENT } from "./workbench/ErPanel";
+import { DesignerPanel, DesignerParams } from "./workbench/DesignerPanel";
+import { TablePanel, TableParams } from "./workbench/TablePanel";
 import { TerminalPanel, TerminalParams } from "./workbench/TerminalPanel";
 import { disposeTerminal } from "./workbench/terminalStore";
 import "./App.css";
@@ -32,6 +37,11 @@ const LAYOUT_KEY = "kavry.layout.v1";
 
 const components: Record<string, React.FunctionComponent<IDockviewPanelProps<any>>> = {
   query: QueryPanel,
+  table: TablePanel,
+  designer: DesignerPanel,
+  er: ErPanel,
+  monitor: MonitorPanel,
+  compare: ComparePanel,
   terminal: TerminalPanel,
 };
 
@@ -249,7 +259,49 @@ export default function App() {
 
   function openTable(id: string, schema: string, table: string) {
     setActiveId(id);
-    openQuery(`select * from ${quoteIdent(schema)}.${quoteIdent(table)} limit 500;`, true, table);
+    const d = dock.current;
+    if (!d) return;
+    d.addPanel<TableParams>({ id: newId("table"), component: "table", title: table, params: { conn: id, schema, table } });
+  }
+
+  function openCompare(id: string, schema: string) {
+    dock.current?.addPanel<CompareParams>({ id: newId("compare"), component: "compare", title: "Comparar", params: { conn: id, schema } });
+  }
+
+  useEffect(() => {
+    const open = (e: Event) => {
+      const { conn, sql, title } = (e as CustomEvent).detail;
+      setActiveId(conn);
+      openQuery(sql, false, title);
+    };
+    window.addEventListener("kavry:open-sql", open);
+    return () => window.removeEventListener("kavry:open-sql", open);
+  });
+
+  function openMonitor(id: string) {
+    setActiveId(id);
+    dock.current?.addPanel<MonitorParams>({ id: newId("monitor"), component: "monitor", title: "Monitor", params: { conn: id } });
+  }
+
+  function openDiagram(id: string, schema: string) {
+    setActiveId(id);
+    dock.current?.addPanel<ErParams>({ id: newId("er"), component: "er", title: `Diagrama ${schema}`, params: { conn: id, schema } });
+  }
+
+  useEffect(() => {
+    const open = (e: Event) => {
+      const { conn, schema, table } = (e as CustomEvent).detail;
+      openTable(conn, schema, table);
+    };
+    window.addEventListener(OPEN_TABLE_EVENT, open);
+    return () => window.removeEventListener(OPEN_TABLE_EVENT, open);
+  });
+
+  function openDesigner(id: string, schema: string, table?: string) {
+    setActiveId(id);
+    dock.current?.addPanel<DesignerParams>({
+      id: newId("design"), component: "designer", title: table ? `Estrutura ${table}` : "Nova tabela", params: { conn: id, schema, table },
+    });
   }
 
   async function remove(p: Profile) {
@@ -330,6 +382,12 @@ export default function App() {
           onEdit={(p) => setDialog({ profile: p })}
           onDelete={remove}
           onOpenTable={openTable}
+          onOpenSql={(id, sql, title) => { setActiveId(id); openQuery(sql, false, title); }}
+          onError={setError}
+          onDesign={openDesigner}
+          onDiagram={openDiagram}
+          onMonitor={openMonitor}
+          onCompare={openCompare}
         />
         <div className="vsplit" onMouseDown={resizeSidebar} />
 

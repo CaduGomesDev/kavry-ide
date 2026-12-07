@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { QueryResult } from "../api";
+import { ExportButton } from "./DataTransfer";
 
 const ROW_H = 26;
 
 /** Virtualized grid: only the visible rows are rendered. */
 export function ResultGrid({ result }: { result: QueryResult }) {
+  const [msg, setMsg] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const height = ref.current?.clientHeight ?? 400;
@@ -43,6 +45,9 @@ export function ResultGrid({ result }: { result: QueryResult }) {
       </div>
       <div className="grid-status">
         {result.rows.length} linha(s){result.truncated ? " (limite configurado atingido)" : ""} · {result.elapsedMs} ms
+        {msg && <span className="grid-msg-inline"> · {msg}</span>}
+        <span className="spacer" />
+        <ExportButton fileName="resultado" onDone={setMsg} getData={async () => ({ columns: result.columns, rows: result.rows })} />
       </div>
     </div>
   );

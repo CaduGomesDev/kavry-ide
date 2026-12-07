@@ -14,6 +14,7 @@ const empty: Profile = {
   savePassword: true,
   remarks: "",
   ssh: defaultSsh,
+  sslMode: "prefer",
 };
 
 type Tab = "general" | "advanced" | "ssh" | "remarks";
@@ -97,6 +98,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
         port: Number(u.port) || 5432,
         database: decodeURIComponent(u.pathname.replace(/^\//, "")) || prev.database,
         user: decodeURIComponent(u.username) || prev.user,
+        sslMode: u.searchParams.get("sslmode")?.replace("verify-ca", "verify-full") || prev.sslMode,
       }));
       if (u.password) setPassword(decodeURIComponent(u.password));
       setUriOpen(false);
@@ -184,6 +186,15 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
 
           {tab === "advanced" && (
             <div className="cd-form">
+              <label htmlFor="cd-ssl">SSL:</label>
+              <select id="cd-ssl" value={p.sslMode || "prefer"} onChange={(e) => set("sslMode", e.target.value)}>
+                <option value="prefer">Preferir (usa SSL se o servidor oferecer)</option>
+                <option value="require">Exigir (criptografa, sem checar certificado)</option>
+                <option value="verify-full">Exigir e verificar certificado</option>
+                <option value="disable">Desativado</option>
+              </select>
+              <span />
+              <p className="muted cd-hint">Supabase, Neon, RDS e Azure exigem SSL: use "Exigir" ou "Exigir e verificar".</p>
               <span />
               <label className="cd-check">
                 <input type="checkbox" checked={p.production} onChange={(e) => set("production", e.target.checked)} />

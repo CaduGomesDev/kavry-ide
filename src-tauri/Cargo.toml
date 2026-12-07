@@ -25,6 +25,12 @@ portable-pty = "0.9"
 uuid = { version = "1", features = ["v4"] }
 tiny_http = "0.12"
 russh = { version = "0.66.1", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+tokio-postgres-rustls = "0.13"
+webpki-roots = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tauri-plugin-dialog = "2"
+futures-util = "0.3.34"
+bytes = "1.12.2"
 
 [profile.release]
 codegen-units = 1

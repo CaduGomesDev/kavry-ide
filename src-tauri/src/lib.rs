@@ -1,14 +1,21 @@
 mod account;
+mod backup;
 mod db;
+mod design;
+mod er;
+mod files;
 mod mcp;
+mod objects;
 mod profiles;
 mod pty;
 mod settings;
 mod ssh;
+mod tls;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(db::DbState::default())
         .manage(pty::PtyState::default())
@@ -28,6 +35,16 @@ pub fn run() {
             db::list_schemas,
             db::list_tables,
             db::list_columns,
+            db::schema_catalog,
+            db::cancel_query,
+            objects::list_objects,
+            design::table_design,
+            er::er_model,
+            backup::backup_database,
+            backup::restore_database,
+            objects::object_ddl,
+            files::write_text_file,
+            files::read_text_file,
             db::run_query,
             pty::pty_spawn,
             pty::pty_write,

@@ -13,14 +13,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
-use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
+use tokio_postgres::{Client, SimpleQueryMessage};
 
 #[derive(Default)]
 pub struct DbState {
     clients: Mutex<HashMap<String, Arc<Client>>>,
 }
 
-async fn client(state: &DbState, id: &str) -> Result<Arc<Client>, String> {
+pub async fn client(state: &DbState, id: &str) -> Result<Arc<Client>, String> {
     state
         .clients
         .lock()
@@ -38,6 +38,20 @@ impl DbState {
 
 /// Returns the open client for `id`, opening it with the stored password if
 /// needed (used by the MCP server, which can't prompt for one).
+/// A separate connection for long jobs (backup, restore) so they never mix
+/// with the queries of the shared one. Needs the saved password, like the MCP.
+pub async fn open_dedicated(app: &AppHandle, id: &str) -> Result<Client, String> {
+    let profile = profiles::load(app)?.into_iter().find(|p| p.id == id).ok_or("Conexão não encontrada")?;
+    if !profile.save_password {
+        return Err(format!("Para backup e restauração, salve a senha da conexão \"{}\" (Editar conexão).", profile.name));
+    }
+    if profile.ssh.enabled && !profile.ssh.save_secret {
+        return Err(format!("Para backup e restauração, salve a senha do SSH da conexão \"{}\".", profile.name));
+    }
+    let (c, _, _) = open(&profile, &profiles::password(id)?, &profiles::ssh_secret(id)?).await?;
+    Ok(c)
+}
+
 pub async fn ensure_client(app: &AppHandle, id: &str) -> Result<Arc<Client>, String> {
     let state = app.state::<DbState>();
     if let Ok(c) = client(&state, id).await {
@@ -110,14 +124,16 @@ async fn open(
         .dbname(&profile.database)
         .user(&profile.user)
         .application_name("kavry")
-        .connect_timeout(Duration::from_secs(10));
+        .connect_timeout(Duration::from_secs(10))
+        .ssl_mode(crate::tls::ssl_mode(&profile.ssl_mode));
+    let mut tls = crate::tls::connector(&profile.ssl_mode);
     if !password.is_empty() {
         cfg.password(password);
     }
 
     let (client, fingerprint) = if profile.ssh.enabled {
         let t = ssh::open(&profile.ssh, ssh_secret, &profile.host, profile.port).await?;
-        let (client, connection) = cfg.connect_raw(t.stream, NoTls).await.map_err(|e| friendly_error(&e))?;
+        let (client, connection) = cfg.connect_raw(t.stream, tokio_postgres::tls::MakeTlsConnect::<russh::ChannelStream<russh::client::Msg>>::make_tls_connect(&mut tls, &profile.host).map_err(|e| format!("TLS: {e}"))?).await.map_err(|e| friendly_error(&e))?;
         let session = t.session;
         tokio::spawn(async move {
             // The SSH session must outlive the Postgres connection it carries.
@@ -128,7 +144,7 @@ async fn open(
         });
         (client, Some(t.fingerprint))
     } else {
-        let (client, connection) = cfg.connect(NoTls).await.map_err(|e| friendly_error(&e))?;
+        let (client, connection) = cfg.connect(tls).await.map_err(|e| friendly_error(&e))?;
         tokio::spawn(async move {
             if let Err(e) = connection.await {
                 eprintln!("postgres connection error: {e}");
@@ -146,7 +162,7 @@ async fn open(
 }
 
 /// Postgres errors carry the useful part in the DB error; keep it short.
-fn friendly_error(e: &tokio_postgres::Error) -> String {
+pub fn friendly_error(e: &tokio_postgres::Error) -> String {
     match e.as_db_error() {
         Some(db) => format!("{} ({})", db.message(), db.code().code()),
         None => e.to_string(),
@@ -251,6 +267,10 @@ pub struct ColumnInfo {
     pub name: String,
     pub data_type: String,
     pub nullable: bool,
+    /// Default expression, if any (e.g. nextval(...), now()).
+    pub default: Option<String>,
+    /// Part of the primary key.
+    pub primary_key: bool,
 }
 
 #[tauri::command]
@@ -266,10 +286,14 @@ pub async fn list_columns(
 pub async fn columns(c: &Client, schema: &str, table: &str) -> Result<Vec<ColumnInfo>, String> {
     let rows = c
         .query(
-            "select a.attname, format_type(a.atttypid, a.atttypmod), not a.attnotnull
+            "select a.attname, format_type(a.atttypid, a.atttypmod), not a.attnotnull,
+                    pg_get_expr(d.adbin, d.adrelid),
+                    coalesce(a.attnum = any(i.indkey), false)
              from pg_attribute a
              join pg_class c on c.oid = a.attrelid
              join pg_namespace n on n.oid = c.relnamespace
+             left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+             left join pg_index i on i.indrelid = c.oid and i.indisprimary
              where n.nspname = $1 and c.relname = $2 and a.attnum > 0 and not a.attisdropped
              order by a.attnum",
             &[&schema.to_string(), &table.to_string()],
@@ -278,8 +302,88 @@ pub async fn columns(c: &Client, schema: &str, table: &str) -> Result<Vec<Column
         .map_err(|e| e.to_string())?;
     Ok(rows
         .iter()
-        .map(|r| ColumnInfo { name: r.get(0), data_type: r.get(1), nullable: r.get(2) })
+        .map(|r| ColumnInfo {
+            name: r.get(0),
+            data_type: r.get(1),
+            nullable: r.get(2),
+            default: r.get(3),
+            primary_key: r.get(4),
+        })
         .collect())
+}
+
+/// Stops the query running on this connection (the server cancels it).
+#[tauri::command]
+pub async fn cancel_query(app: AppHandle, state: State<'_, DbState>, id: String) -> Result<(), String> {
+    let c = client(&state, &id).await?;
+    let ssl = profiles::load(&app)?.into_iter().find(|p| p.id == id).map(|p| p.ssl_mode).unwrap_or_default();
+    cancel(&c, &ssl).await
+}
+
+pub async fn cancel(c: &Client, ssl_mode: &str) -> Result<(), String> {
+    c.cancel_token()
+        .cancel_query(crate::tls::connector(ssl_mode))
+        .await
+        .map_err(|e| format!("Não foi possível cancelar: {e}"))
+}
+
+/// Every user table/view with its columns, for SQL autocomplete.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogTable {
+    pub schema: String,
+    pub name: String,
+    pub kind: String,
+    pub columns: Vec<CatalogColumn>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogColumn {
+    pub name: String,
+    pub data_type: String,
+}
+
+#[tauri::command]
+pub async fn schema_catalog(state: State<'_, DbState>, id: String) -> Result<Vec<CatalogTable>, String> {
+    let c = client(&state, &id).await?;
+    catalog(&c).await
+}
+
+pub async fn catalog(c: &Client) -> Result<Vec<CatalogTable>, String> {
+    let rows = c
+        .query(
+            "select n.nspname, c.relname, c.relkind::text, a.attname, format_type(a.atttypid, a.atttypmod)
+             from pg_class c
+             join pg_namespace n on n.oid = c.relnamespace
+             join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+             where c.relkind in ('r', 'v', 'm', 'f', 'p')
+               and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
+               and has_schema_privilege(n.oid, 'USAGE')
+             order by n.nspname, c.relname, a.attnum
+             limit 50000",
+            &[],
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut out: Vec<CatalogTable> = Vec::new();
+    for r in rows {
+        let (schema, name): (String, String) = (r.get(0), r.get(1));
+        let col = CatalogColumn { name: r.get(3), data_type: r.get(4) };
+        match out.last_mut() {
+            Some(t) if t.schema == schema && t.name == name => t.columns.push(col),
+            _ => {
+                let kind = match r.get::<_, String>(2).as_str() {
+                    "v" => "view",
+                    "m" => "matview",
+                    "f" => "foreign",
+                    _ => "table",
+                };
+                out.push(CatalogTable { schema, name, kind: kind.into(), columns: vec![col] })
+            }
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Serialize, Default)]
@@ -327,9 +431,9 @@ pub async fn execute(
     read_only: bool,
 ) -> Result<Vec<QueryResult>, String> {
     let cfg = settings::current(app, &app.state::<SettingsState>()).editor;
-    let production = profiles::load(app)?
-        .iter()
-        .any(|p| p.id == id && p.production);
+    let profile = profiles::load(app)?.into_iter().find(|p| p.id == id);
+    let production = profile.as_ref().is_some_and(|p| p.production);
+    let ssl = profile.map(|p| p.ssl_mode).unwrap_or_default();
     let read_only = read_only || production;
     if read_only && !is_read_only(sql) {
         return Err(if production {
@@ -350,7 +454,7 @@ pub async fn execute(
             Ok(r) => r,
             Err(_) => {
                 // Stop the query on the server too, not just stop waiting.
-                let _ = c.cancel_token().cancel_query(NoTls).await;
+                let _ = c.cancel_token().cancel_query(crate::tls::connector(&ssl)).await;
                 return Err(format!(
                     "Tempo limite de {}s excedido; consulta cancelada.",
                     cfg.query_timeout_secs
@@ -526,6 +630,84 @@ pub fn split_statements(sql: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Real server tests: set KAVRY_TEST_PG=host:port (user postgres, password kavry).
+    pub(crate) fn test_profile(ssl: &str) -> Option<profiles::Profile> {
+        let addr = std::env::var("KAVRY_TEST_PG").ok()?;
+        let (host, port) = addr.split_once(":")?;
+        serde_json::from_value(serde_json::json!({
+            "id": "t", "name": "t", "host": host, "port": port.parse::<u16>().ok()?,
+            "database": "postgres", "user": "postgres", "sslMode": ssl,
+        })).ok()
+    }
+
+    async fn uses_ssl(c: &Client) -> bool {
+        c.query_one("select ssl from pg_stat_ssl where pid = pg_backend_pid()", &[]).await.unwrap().get(0)
+    }
+
+    #[tokio::test]
+    async fn colunas_com_chave_e_padrao() {
+        let Some(p) = test_profile("prefer") else { return };
+        let (c, _, _) = open(&p, "kavry", "").await.unwrap();
+        c.batch_execute("drop schema if exists tc cascade; create schema tc;
+            create table tc.t (a int, b text default 'x', c serial, primary key (a, c));").await.unwrap();
+        let cols = columns(&c, "tc", "t").await.unwrap();
+        let pk: Vec<_> = cols.iter().filter(|c| c.primary_key).map(|c| c.name.as_str()).collect();
+        assert_eq!(pk, ["a", "c"]);
+        assert_eq!(cols[1].default.as_deref(), Some("'x'::text"));
+        assert!(cols[2].default.as_deref().unwrap().starts_with("nextval"));
+        assert!(!cols[0].nullable);
+        let names: Vec<_> = tables(&c, "tc").await.unwrap().into_iter().map(|t| t.name).collect();
+        assert_eq!(names, ["t"]);
+        c.batch_execute("drop schema tc cascade").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn catalogo() {
+        let Some(p) = test_profile("prefer") else { return };
+        let (c, _, _) = open(&p, "kavry", "").await.unwrap();
+        c.batch_execute("drop schema if exists ca cascade; create schema ca;
+            create table ca.pedidos (id int, total numeric(10,2)); create view ca.v as select id from ca.pedidos;").await.unwrap();
+        let cat = catalog(&c).await.unwrap();
+        let t = cat.iter().find(|t| t.schema == "ca" && t.name == "pedidos").unwrap();
+        assert_eq!(t.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["id", "total"]);
+        assert_eq!(t.columns[1].data_type, "numeric(10,2)");
+        assert_eq!(cat.iter().find(|t| t.name == "v").unwrap().kind, "view");
+        assert!(!cat.iter().any(|t| t.schema == "pg_catalog"));
+        c.batch_execute("drop schema ca cascade").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cancela_consulta() {
+        let Some(p) = test_profile("prefer") else { return };
+        let (c, _, _) = open(&p, "kavry", "").await.unwrap();
+        let c = std::sync::Arc::new(c);
+        let start = std::time::Instant::now();
+        let runner = { let c = c.clone(); tokio::spawn(async move { c.simple_query("select pg_sleep(20)").await }) };
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        cancel(&c, "prefer").await.unwrap();
+        let res = runner.await.unwrap();
+        let err = res.err().expect("deveria ter sido cancelada");
+        assert!(friendly_error(&err).contains("57014"), "{}", friendly_error(&err));
+        assert!(start.elapsed() < Duration::from_secs(5));
+        // The connection still works afterwards.
+        assert!(c.simple_query("select 1").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn ssl_modos() {
+        let Some(_) = test_profile("prefer") else { return };
+        for (mode, want) in [("require", true), ("prefer", true), ("disable", false)] {
+            let (c, v, _) = open(&test_profile(mode).unwrap(), "kavry", "").await.unwrap_or_else(|e| panic!("{mode}: {e}"));
+            assert!(v.contains("PostgreSQL"));
+            assert_eq!(uses_ssl(&c).await, want, "{mode}");
+        }
+        // Self-signed certificate: verification must refuse it.
+        let err = open(&test_profile("verify-full").unwrap(), "kavry", "").await.err().expect("verify-full deveria recusar");
+        assert!(!err.is_empty());
+        // Wrong password gives a friendly message.
+        assert!(open(&test_profile("require").unwrap(), "errada", "").await.is_err());
+    }
 
     #[test]
     fn aceita_leituras() {

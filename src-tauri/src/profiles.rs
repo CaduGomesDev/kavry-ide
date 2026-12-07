@@ -27,6 +27,13 @@ pub struct Profile {
     pub remarks: String,
     #[serde(default)]
     pub ssh: crate::ssh::SshConfig,
+    /// disable | prefer | require | verify-full (like libpq sslmode).
+    #[serde(default = "prefer")]
+    pub ssl_mode: String,
+}
+
+fn prefer() -> String {
+    "prefer".into()
 }
 
 fn yes() -> bool {

@@ -11,6 +11,8 @@ export interface Profile {
   savePassword: boolean;
   remarks: string;
   ssh: SshConfig;
+  /** disable | prefer | require | verify-full */
+  sslMode: string;
 }
 
 export interface SshConfig {
@@ -44,6 +46,14 @@ export interface ColumnInfo {
   name: string;
   dataType: string;
   nullable: boolean;
+  default: string | null;
+  primaryKey: boolean;
+}
+
+export interface DbObject {
+  name: string;
+  kind: "function" | "procedure" | "aggregate" | "sequence" | "type" | "trigger";
+  detail: string;
 }
 
 export interface QueryResult {
@@ -129,6 +139,27 @@ export const api = {
     invoke<TableInfo[]>("list_tables", { id, schema }),
   listColumns: (id: string, schema: string, table: string) =>
     invoke<ColumnInfo[]>("list_columns", { id, schema, table }),
+  schemaCatalog: (id: string) =>
+    invoke<import("./workbench/completion").CatalogTable[]>("schema_catalog", { id }),
+  writeTextFile: (path: string, content: string) => invoke<void>("write_text_file", { path, content }),
+  readTextFile: (path: string) => invoke<string>("read_text_file", { path }),
+  listObjects: (id: string, schema: string) => invoke<DbObject[]>("list_objects", { id, schema }),
+  objectDdl: (id: string, schema: string, name: string, kind: string) =>
+    invoke<string>("object_ddl", { id, schema, name, kind }),
+  tableDesign: (id: string, schema: string, table: string) =>
+    invoke<{
+      name: string; comment: string | null; primaryKeyName: string | null; primaryKey: string[];
+      columns: { name: string; dataType: string; nullable: boolean; default: string | null; comment: string | null; special: string | null }[];
+      indexes: { name: string; columns: string[]; unique: boolean }[];
+      otherIndexes: string[];
+      foreignKeys: { name: string; columns: string[]; refSchema: string; refTable: string; refColumns: string[]; onDelete: string; onUpdate: string }[];
+    }>("table_design", { id, schema, table }),
+  cancelQuery: (id: string) => invoke<void>("cancel_query", { id }),
+  erModel: (id: string, schema: string) =>
+    invoke<{ tables: import("./workbench/erLayout").ErTable[]; relations: import("./workbench/erLayout").ErRelation[] }>("er_model", { id, schema }),
+  backupDatabase: (id: string, schemas: string[], path: string, withData: boolean) =>
+    invoke<{ tables: number; rows: number; bytes: number }>("backup_database", { id, schemas, path, withData }),
+  restoreDatabase: (id: string, path: string) => invoke<number>("restore_database", { id, path }),
   runQuery: (id: string, sql: string) =>
     invoke<QueryResult[]>("run_query", { id, sql }),
 
