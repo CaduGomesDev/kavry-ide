@@ -9,6 +9,7 @@ use crate::ssh;
 use crate::settings::{self, SettingsState};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::error::Error as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
@@ -165,6 +166,9 @@ async fn open(
 pub fn friendly_error(e: &tokio_postgres::Error) -> String {
     match e.as_db_error() {
         Some(db) => format!("{} ({})", db.message(), db.code().code()),
+        None if e.source().is_some_and(|cause| cause.to_string() == "password missing") => {
+            "PostgreSQL: o servidor solicitou uma senha. Informe a senha do banco na aba Geral.".into()
+        }
         None => e.to_string(),
     }
 }
@@ -420,7 +424,7 @@ pub async fn run_query(
 const READ_ONLY_PREFIX: &str = "SET TRANSACTION READ ONLY;\n";
 
 /// Runs a script on `c`, enforcing the timeout and read-only mode.
-/// Read-only applies to production connections and whenever `read_only` is set
+/// Read-only applies to production connections without write access and whenever `read_only` is set
 /// (e.g. the MCP `run_query` tool).
 pub async fn execute(
     app: &AppHandle,
@@ -432,11 +436,11 @@ pub async fn execute(
 ) -> Result<Vec<QueryResult>, String> {
     let cfg = settings::current(app, &app.state::<SettingsState>()).editor;
     let profile = profiles::load(app)?.into_iter().find(|p| p.id == id);
-    let production = profile.as_ref().is_some_and(|p| p.production);
+    let production_read_only = profile.as_ref().is_some_and(profiles::Profile::production_read_only);
     let ssl = profile.map(|p| p.ssl_mode).unwrap_or_default();
-    let read_only = read_only || production;
+    let read_only = read_only || production_read_only;
     if read_only && !is_read_only(sql) {
-        return Err(if production {
+        return Err(if production_read_only {
             "Conexão marcada como produção: apenas consultas de leitura são permitidas.".into()
         } else {
             "Apenas consultas de leitura são permitidas aqui.".into()
@@ -462,7 +466,7 @@ pub async fn execute(
             }
         }
     }
-    .map_err(|e| read_only_error(friendly_error(&e), production))?;
+    .map_err(|e| read_only_error(friendly_error(&e), production_read_only))?;
     let elapsed_ms = start.elapsed().as_millis();
     // Drop the CommandComplete of our own `SET TRANSACTION`.
     let mut skip_complete = read_only;
@@ -639,6 +643,29 @@ mod tests {
             "id": "t", "name": "t", "host": host, "port": port.parse::<u16>().ok()?,
             "database": "postgres", "user": "postgres", "sslMode": ssl,
         })).ok()
+    }
+
+    #[tokio::test]
+    async fn maps_postgres_password_request_to_actionable_error() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (client_stream, mut server_stream) = tokio::io::duplex(1024);
+        let server = tokio::spawn(async move {
+            let length = server_stream.read_u32().await.unwrap();
+            let mut startup = vec![0; length as usize - 4];
+            server_stream.read_exact(&mut startup).await.unwrap();
+            // PostgreSQL AuthenticationCleartextPassword.
+            server_stream.write_all(b"R\x00\x00\x00\x08\x00\x00\x00\x03").await.unwrap();
+        });
+        let mut config = tokio_postgres::Config::new();
+        config.user("postgres").ssl_mode(tokio_postgres::config::SslMode::Disable);
+        let result = config.connect_raw(client_stream, tokio_postgres::NoTls).await;
+        let error = result.err().expect("the client should require a database password");
+        assert_eq!(
+            friendly_error(&error),
+            "PostgreSQL: o servidor solicitou uma senha. Informe a senha do banco na aba Geral."
+        );
+        server.await.unwrap();
     }
 
     async fn uses_ssl(c: &Client) -> bool {

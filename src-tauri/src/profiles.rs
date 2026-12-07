@@ -17,9 +17,14 @@ pub struct Profile {
     pub port: u16,
     pub database: String,
     pub user: String,
-    /// Production connections block write statements from the UI.
+    /// Production connections are read-only by default.
     #[serde(default)]
     pub production: bool,
+    /// Explicitly allow database writes from the Kavry UI in production.
+    #[serde(default)]
+    pub allow_production_writes: bool,
+    #[serde(default)]
+    pub local: bool,
     /// When false the password is not kept in the keychain.
     #[serde(default = "yes")]
     pub save_password: bool,
@@ -30,6 +35,12 @@ pub struct Profile {
     /// disable | prefer | require | verify-full (like libpq sslmode).
     #[serde(default = "prefer")]
     pub ssl_mode: String,
+}
+
+impl Profile {
+    pub fn production_read_only(&self) -> bool {
+        self.production && !self.allow_production_writes
+    }
 }
 
 fn prefer() -> String {
@@ -133,4 +144,28 @@ pub fn delete_profile(app: AppHandle, id: String) -> Result<(), String> {
     let _ = entry(&id)?.delete_credential();
     let _ = entry(&format!("{id}#ssh"))?.delete_credential();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Profile;
+
+    #[test]
+    fn production_write_access_requires_explicit_opt_in() {
+        let mut profile: Profile = serde_json::from_value(serde_json::json!({
+            "id": "test", "name": "test", "host": "localhost", "port": 5432,
+            "database": "postgres", "user": "postgres", "production": true
+        })).unwrap();
+
+        assert!(profile.production_read_only());
+        profile.allow_production_writes = true;
+        let saved = serde_json::to_value(&profile).unwrap();
+        assert_eq!(saved["allowProductionWrites"], true);
+        let mut restored: Profile = serde_json::from_value(saved).unwrap();
+        assert!(!restored.production_read_only());
+
+        restored.allow_production_writes = false;
+        restored.production = false;
+        assert!(!restored.production_read_only());
+    }
 }

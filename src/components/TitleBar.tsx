@@ -5,8 +5,6 @@ import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 
 interface Props {
-  /** Left side: launch buttons etc. */
-  children?: ReactNode;
   busy: boolean;
   busyLabel: string;
   theme: ThemeChoice;
@@ -26,7 +24,7 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 ];
 
 /** Custom title bar (the native frame is off): drag area, actions, window buttons. */
-export function TitleBar({ children, busy, busyLabel, theme, light, onTheme, onSearch, onShortcuts, account }: Props) {
+export function TitleBar({ busy, busyLabel, theme, light, onTheme, onSearch, onShortcuts, account }: Props) {
   const win = getCurrentWindow();
   const [maximized, setMaximized] = useState(false);
   const [themeMenu, setThemeMenu] = useState(false);
@@ -54,7 +52,6 @@ export function TitleBar({ children, busy, busyLabel, theme, light, onTheme, onS
         <span data-tauri-drag-region>Kavry</span>
       </div>
 
-      <div className="tb-left">{children}</div>
       <span className="tb-drag" data-tauri-drag-region />
 
       <button className="tb-search ai-hover" onClick={onSearch} title="Buscar ações e conexões (Ctrl+K)">

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IDockviewPanelProps } from "dockview-react";
-import { api, ColumnInfo, TableInfo } from "../api";
+import { api, isProductionReadOnly, ColumnInfo, TableInfo } from "../api";
 import { AnimatedIcon } from "../components/AnimatedIcon";
+import { ContextMenu } from "../components/ContextMenu";
+import { AddColumnDialog } from "./AddColumnDialog";
 import { IconButton } from "../components/IconButton";
 import { useWorkbench } from "./context";
 import { ExportButton, ImportDialog, pickCsv } from "../components/DataTransfer";
@@ -21,7 +24,7 @@ type Cell = { row: number; col: number; isNew: boolean };
 export function TablePanel({ api: panel, params }: IDockviewPanelProps<TableParams>) {
   const wb = useWorkbench();
   const conn = params.conn;
-  const production = wb.profiles.find((p) => p.id === conn)?.production ?? false;
+  const productionReadOnly = isProductionReadOnly(wb.profiles.find((p) => p.id === conn));
 
   const [schema, setSchema] = useState(params.schema);
   const [table, setTable] = useState(params.table);
@@ -50,10 +53,19 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
   const [focus, setFocus] = useState<Cell | null>(null);
   const [importFile, setImportFile] = useState<{ path: string; text: string } | null>(null);
 
+  const [insertMenu, setInsertMenu] = useState<{ x: number; y: number } | null>(null);
+  const [addingColumn, setAddingColumn] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
+
   const hasPk = cols.some((c) => c.primaryKey);
   const isView = tables.find((t) => t.name === table)?.kind !== "table" && tables.length > 0;
-  const editable = hasPk && !production && !isView;
+  const readOnlyReason = productionReadOnly ? "Conexão de produção: somente leitura." : undefined;
+  const writableTable = !productionReadOnly && !isView && cols.length > 0;
+  const editable = writableTable && hasPk;
   const dirty = changes.size + inserts.length + deletes.size;
+  const selectableCount = rows.length - deletes.size;
+  const allSelected = selectableCount > 0 && selected.size === selectableCount;
+  const rowCount = total ?? rows.length;
 
   useEffect(() => panel.setTitle(table), [panel, table]);
 
@@ -70,11 +82,21 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn]);
   useEffect(() => {
-    api.listTables(conn, schema).then(setTables).catch(() => setTables([]));
-  }, [conn, schema]);
+    let current = true;
+    const refresh = () => {
+      api.listTables(conn, schema).then((list) => {
+        if (current) setTables(list);
+      }).catch(() => {
+        if (current) setTables([]);
+      });
+    };
+    refresh();
+    const listener = panel.onDidVisibilityChange(({ isVisible }) => { if (isVisible) refresh(); });
+    return () => { current = false; listener.dispose(); };
+  }, [conn, schema, panel]);
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setSelected(new Set()); setFocus(null);
     try {
       if (!(await wb.ensureConnected())) throw new Error("Sem conexão.");
       const c = await api.listColumns(conn, schema, table);
@@ -153,6 +175,22 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     }
   }
 
+  function addRow() {
+    setInserts((pending) => [...pending, new Map()]);
+    requestAnimationFrame(() => {
+      gridRef.current?.querySelector(".te-new:last-child")?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async function importCsv() {
+    try {
+      const file = await pickCsv();
+      if (file) setImportFile(file);
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+
   function toggleSort(name: string) {
     if (!confirmDiscard()) return;
     setPage(0);
@@ -219,6 +257,12 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
       )}
 
       <section className="te-main">
+        <div className="te-command-bar">
+          <span className="te-command-title"><AnimatedIcon name="server" size={16} /> Tabelas</span>
+          <button type="button" className="te-query-action ai-hover" onClick={() => wb.openQueryForConnection(conn)}>
+            <AnimatedIcon name="bolt" size={16} /> Nova query
+          </button>
+        </div>
         <div className="te-toolbar">
           <IconButton label={listOpen ? "Esconder lista de tabelas" : "Mostrar lista de tabelas"} icon="chevron"
             className={listOpen ? "te-flip" : ""} onClick={() => setListOpen(!listOpen)} />
@@ -230,7 +274,6 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </label>
           {sort && <span className="te-chip">ordem: {sort.column} {sort.desc ? "↓" : "↑"}</span>}
           <span className="spacer" />
-          {editable && <button className="ai-hover" onClick={() => setInserts((a) => [...a, new Map()])}><AnimatedIcon name="plus" size={14} />Linha</button>}
           {editable && selected.size > 0 && (
             <button className="ai-hover" onClick={() => { setDeletes(new Set([...deletes, ...selected])); setSelected(new Set()); }}>
               <AnimatedIcon name="trash" size={14} />Excluir {selected.size}
@@ -240,36 +283,50 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
             <button onClick={resetEdits}>Descartar</button>
             <button className="primary" onClick={save} disabled={loading}>Salvar {dirty}</button>
           </>}
-          {editable && (
-            <button className="ai-hover" title="Importar CSV" onClick={async () => {
-              try { const f = await pickCsv(); if (f) setImportFile(f); } catch (e) { setError(String(e)); }
-            }}><AnimatedIcon name="upload" size={14} />Importar</button>
-          )}
-          <ExportButton fileName={table} target={{ schema, table }}
-            onDone={(m) => (m.startsWith("Falha") ? setError(m) : setNotice(m))}
-            getData={async () => {
-              const [r] = await api.runQuery(conn, pageSql(schema, table, filter, sort, wb.settings.editor.maxRows, 0));
-              return { columns: r?.columns ?? [], rows: r?.rows ?? [] };
-            }} />
-          <IconButton label="Recarregar" icon="refresh" onClick={() => confirmDiscard() && load()} />
+          <div className="te-table-actions" role="group" aria-label="Ações da tabela">
+            <IconButton label="Inserir" icon="plus" size={16} aria-haspopup="menu"
+              aria-expanded={writableTable && insertMenu !== null} disabled={loading || !writableTable}
+              title={readOnlyReason ?? (isView ? "View: somente leitura." : undefined)}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                const anchor = e.currentTarget.getBoundingClientRect();
+                setInsertMenu((open) => open ? null : { x: anchor.left, y: anchor.bottom + 4 });
+              }} />
+            <IconButton label="Nova tabela" icon="table-add" size={16} disabled={productionReadOnly}
+              title={readOnlyReason} onClick={() => wb.openDesigner(conn, schema)} />
+            <ExportButton iconOnly fileName={table} target={{ schema, table }}
+              onDone={(m) => (m.startsWith("Falha") ? setError(m) : setNotice(m))}
+              getData={async () => {
+                const [r] = await api.runQuery(conn, pageSql(schema, table, filter, sort, wb.settings.editor.maxRows, 0));
+                return { columns: r?.columns ?? [], rows: r?.rows ?? [] };
+              }} />
+            <IconButton label="Editar estrutura" icon="wrench" size={16} disabled={loading || !writableTable || dirty > 0}
+              title={readOnlyReason} onClick={() => wb.openDesigner(conn, schema, table)} />
+            <IconButton label="Importar CSV" icon="upload" size={16} disabled={loading || !writableTable || dirty > 0}
+              title={readOnlyReason} onClick={importCsv} />
+            <IconButton label="Recarregar" icon="refresh" size={16} onClick={() => confirmDiscard() && load()} />
+          </div>
         </div>
 
         {!editable && cols.length > 0 && (
           <div className="te-banner">
-            {production ? "Conexão de produção: somente leitura." : isView ? "View: somente leitura." : "Sem chave primária: somente leitura (não dá para identificar as linhas)."}
+            {productionReadOnly ? "Conexão de produção: somente leitura." : isView ? "View: somente leitura." : "Sem chave primária: somente leitura (não dá para identificar as linhas)."}
           </div>
         )}
         {error && <div className="te-banner te-error">{error}</div>}
         {notice && !error && <div className="te-banner te-ok">{notice}</div>}
 
-        <div className="te-grid-wrap">
+        <div className="te-grid-wrap" ref={gridRef}>
           <table className="te-grid">
             <thead>
               <tr>
                 <th className="te-sel">
-                  <input type="checkbox" aria-label="Selecionar todas" disabled={!editable}
-                    checked={rows.length > 0 && selected.size === rows.length}
-                    onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((_, i) => i)) : new Set())} />
+                  <input type="checkbox" aria-label="Selecionar todas as linhas da página"
+                    ref={(input) => { if (input) input.indeterminate = selected.size > 0 && !allSelected; }}
+                    disabled={loading || selectableCount <= 0} checked={allSelected}
+                    onChange={(e) => setSelected(e.target.checked
+                      ? new Set(Array.from(rows.keys()).filter((index) => !deletes.has(index)))
+                      : new Set())} />
                 </th>
                 {cols.map((c) => (
                   <th key={c.name} onClick={() => toggleSort(c.name)} title={`${c.dataType}${c.nullable ? "" : " not null"}${c.default ? ` default ${c.default}` : ""}\nClique para ordenar`}>
@@ -282,11 +339,19 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
             </thead>
             <tbody>
               {rows.map((_, r) => (
-                <tr key={r} className={deletes.has(r) ? "te-deleted" : ""}>
+                <tr key={r} className={deletes.has(r) ? "te-deleted" : selected.has(r) ? "te-selected" : ""}>
                   <td className="te-sel">
-                    <input type="checkbox" aria-label={`Selecionar linha ${r + 1}`} disabled={!editable}
+                    <input type="checkbox" aria-label={`Selecionar linha ${r + 1}`} disabled={loading || deletes.has(r)}
                       checked={selected.has(r)}
-                      onChange={(e) => { const s = new Set(selected); if (e.target.checked) s.add(r); else s.delete(r); setSelected(s); }} />
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSelected((previous) => {
+                          const next = new Set(previous);
+                          if (checked) next.add(r);
+                          else next.delete(r);
+                          return next;
+                        });
+                      }} />
                   </td>
                   {cols.map((_, c) => renderCell(r, c, false))}
                 </tr>
@@ -317,6 +382,24 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </div>
         )}
 
+        {insertMenu && writableTable && createPortal(
+          <ContextMenu {...insertMenu} onClose={() => setInsertMenu(null)} items={[
+            { label: "Inserir linha", run: addRow },
+            { label: "Inserir coluna", disabled: dirty > 0, run: () => setAddingColumn(true) },
+            { label: "Importar CSV", disabled: dirty > 0, run: importCsv },
+          ]} />, document.body,
+        )}
+
+        {addingColumn && writableTable && createPortal(
+          <AddColumnDialog conn={conn} schema={schema} table={table}
+            onClose={() => setAddingColumn(false)}
+            onAdded={() => {
+              setAddingColumn(false);
+              setNotice("Coluna adicionada.");
+              void load();
+            }} />, document.body,
+        )}
+
         {importFile && (
           <ImportDialog conn={conn} schema={schema} table={table} cols={cols} file={importFile}
             onClose={() => setImportFile(null)}
@@ -324,7 +407,9 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
         )}
 
         <div className="te-status">
-          <span>{loading ? "Carregando…" : `${total ?? "?"} linha(s)`}</span>
+          <span className="te-row-count" role="status">
+            {loading ? "Carregando…" : rowCount.toLocaleString("pt-BR") + (rowCount === 1 ? " linha" : " linhas")}
+          </span>
           {editable && <span className="muted">Duplo clique edita · Enter confirma · Shift+Del = NULL</span>}
           <span className="spacer" />
           <button disabled={page === 0} onClick={() => confirmDiscard() && setPage(page - 1)}>‹</button>

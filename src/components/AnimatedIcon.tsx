@@ -3,7 +3,7 @@
 // `.ai-hover` (button, link, menu item), not only of the icon itself.
 
 export type IconName =
-  | "plus" | "settings" | "trash" | "logout" | "edit" | "play"
+  | "bolt" | "table-add" | "wrench" | "server" | "plus" | "settings" | "trash" | "logout" | "edit" | "play"
   | "x" | "github" | "chevron" | "terminal" | "user" | "monitor" | "check" | "search" | "download" | "upload" | "refresh" | "copy" | "star"
   | "moon" | "sun" | "keyboard" | "activity" | "chevron-down" | "minimize" | "maximize" | "restore";
 
@@ -27,6 +27,28 @@ export function AnimatedIcon({ name, size = 16, className = "" }: Props) {
   };
 
   switch (name) {
+    case "bolt":
+      return <svg {...common} className={className}><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z" /></svg>;
+    case "table-add":
+      return (
+        <svg {...common} className={className}>
+          <path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 9h18m-12 0v11m8-6v8m-4-4h8" />
+        </svg>
+      );
+    case "wrench":
+      return (
+        <svg {...common} className={className}>
+          <path d="M14.7 6.3a5 5 0 0 0-5.4 6.4l-6 6a2 2 0 0 0 2.8 2.8l6-6a5 5 0 0 0 6.4-5.4l-3 3-2.8-.8-.8-2.8 2.8-3.2Z" />
+        </svg>
+      );
+    case "server":
+      return (
+        <svg {...common} className={className}>
+          <rect x="3" y="3" width="18" height="7" rx="1" />
+          <rect x="3" y="14" width="18" height="7" rx="1" />
+          <path d="M7 6.5h.01M7 17.5h.01" />
+        </svg>
+      );
     case "plus": // Adicionar · gira 90°
       return (
         <svg {...common} className={`ai-plus ${className}`}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ColumnInfo, DbObject, Profile, TableInfo } from "../api";
+import { api, isProductionReadOnly, ColumnInfo, DbObject, Profile, TableInfo } from "../api";
 import { ContextMenu, MenuEntry } from "./ContextMenu";
 import { BackupDialog } from "./BackupDialog";
 import { dropSql, fqn, insertTemplate, renameSql, selectTemplate, truncateSql } from "../workbench/tableSql";
@@ -38,8 +38,40 @@ const OBJECT_GROUPS: { kind: string; label: string; icon: string }[] = [
 
 const kindIcon: Record<string, string> = { table: "▦", view: "◫", matview: "◩", foreign: "⇄" };
 
+const environmentFilters = [
+  { id: "all", label: "Todas" },
+  { id: "none", label: "Nenhum" },
+  { id: "local", label: "Dev" },
+  { id: "prod", label: "Prod" },
+] as const;
+
+const environment = (profile: Profile) => profile.production ? "prod" : profile.local ? "local" : "none";
+
+function ConnectionName({ profile }: { profile: Profile }) {
+  const type = environment(profile);
+  return (
+    <span className="connection-details">
+      <span className="connection-title">
+        {type !== "none" && <span className={"connection-tag " + type}>{type === "prod" ? "PROD" : "DEV"}</span>}
+        <span className="label">{profile.name}</span>
+      </span>
+      <span className="connection-address">{profile.host}:{profile.port}</span>
+    </span>
+  );
+}
+
 export function Sidebar(props: Props) {
   const { profiles, connected, activeId } = props;
+  const [filter, setFilter] = useState<(typeof environmentFilters)[number]["id"]>("all");
+  const [search, setSearch] = useState("");
+  const [prodFirst, setProdFirst] = useState(false);
+
+  const term = search.trim().toLocaleLowerCase();
+  const rank = prodFirst ? { prod: 0, local: 1, none: 2 } : { local: 0, none: 1, prod: 2 };
+  const visible = profiles
+    .filter((p) => filter === "all" || environment(p) === filter)
+    .filter((p) => [p.name, p.host + ":" + p.port, p.database, p.user].some((value) => value.toLocaleLowerCase().includes(term)))
+    .sort((a, b) => rank[environment(a)] - rank[environment(b)] || a.name.localeCompare(b.name, "pt-BR"));
   const [schemas, setSchemas] = useState<Record<string, string[]>>({});
   const [tables, setTables] = useState<Record<string, TableInfo[]>>({});
   const [columns, setColumns] = useState<Record<string, ColumnInfo[]>>({});
@@ -47,7 +79,7 @@ export function Sidebar(props: Props) {
   const [objects, setObjects] = useState<Record<string, DbObject[]>>({});
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null);
   const [backup, setBackup] = useState<{ profile: Profile; mode: "backup" | "restore" } | null>(null);
-  const production = (id: string) => profiles.find((p) => p.id === id)?.production ?? false;
+  const readOnly = (id: string) => isProductionReadOnly(profiles.find((p) => p.id === id));
 
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
@@ -95,7 +127,7 @@ export function Sidebar(props: Props) {
   function objectMenu(e: React.MouseEvent, id: string, schema: string, name: string, kind: string) {
     e.preventDefault();
     e.stopPropagation();
-    const ro = production(id);
+    const ro = readOnly(id);
     const isRel = ["table", "view", "matview", "foreign"].includes(kind);
     const plain = name.replace(/\(.*/, "");
     const items: MenuEntry[] = [];
@@ -132,12 +164,30 @@ export function Sidebar(props: Props) {
   return (
     <aside className="sidebar">
       <div className="sidebar-head">
-        <span>Conexões</span>
-        <IconButton label="Nova conexão" icon="plus" size={14} onClick={props.onNew} />
+        <span>Conexões <span className="connection-count">{profiles.length}</span></span>
+        <IconButton label="Nova conexão" icon="plus" size={16} onClick={props.onNew} />
+      </div>
+      <div className="connection-controls">
+        <label className="connection-search">
+          <AnimatedIcon name="search" size={15} />
+          <input type="search" aria-label="Filtrar conexões" placeholder="Filtrar conexões..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <div className="connection-filters" role="group" aria-label="Ambiente da conexão">
+          {environmentFilters.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>
+          ))}
+        </div>
+        <div className="connection-summary">
+          <button type="button" aria-pressed={prodFirst} onClick={() => setProdFirst(!prodFirst)}>
+            <span aria-hidden="true">⇅</span> {prodFirst ? "Prod primeiro" : "Dev primeiro"}
+          </button>
+          <span>{visible.length} {visible.length === 1 ? "conexão" : "conexões"}</span>
+        </div>
       </div>
       <div className="tree-wrap">
+      <h2 className="connection-section"><AnimatedIcon name="server" size={15} /> Conexões</h2>
       <ul className="tree">
-        {profiles.map((p) => (
+        {visible.map((p) => (
           <li key={p.id}>
             <div
               className={`node conn ai-hover ${activeId === p.id ? "active" : ""}`}
@@ -161,8 +211,7 @@ export function Sidebar(props: Props) {
                 <AnimatedIcon name="chevron" size={12} className={open[p.id] ? "is-open" : ""} />
               </span>
               <span className={`dot ${connected[p.id] ? "on" : ""}`} />
-              <span className="label">{p.name}</span>
-              {p.production && <span className="badge">PROD</span>}
+              <ConnectionName profile={p} />
               <span className="node-actions">
                 {connected[p.id] && <IconButton label="Desconectar" icon="logout" size={13} onClick={(e) => { e.stopPropagation(); props.onDisconnect(p.id); setOpen((o) => ({ ...o, [p.id]: false })); }} />}
                 <IconButton label="Editar" icon="edit" size={13} onClick={(e) => { e.stopPropagation(); props.onEdit(p); }} />
@@ -179,7 +228,7 @@ export function Sidebar(props: Props) {
                         onContextMenu={(e) => {
                           e.preventDefault();
                           setMenu({ x: e.clientX, y: e.clientY, items: [
-                            { label: "Nova tabela…", disabled: production(p.id), run: () => props.onDesign(p.id, s) },
+                            { label: "Nova tabela…", disabled: readOnly(p.id), run: () => props.onDesign(p.id, s) },
                             { label: "Diagrama (ER)", run: () => props.onDiagram(p.id, s) },
                             { label: "Comparar com…", run: () => props.onCompare(p.id, s) },
                             { label: "Atualizar", run: () => reloadSchema(p.id, s) },
@@ -256,6 +305,7 @@ export function Sidebar(props: Props) {
             )}
           </li>
         ))}
+        {visible.length === 0 && profiles.length > 0 && <li className="hint">Nenhuma conexão encontrada.</li>}
         {profiles.length === 0 && <li className="hint">Nenhuma conexão. Clique em ＋.</li>}
       </ul>
       </div>

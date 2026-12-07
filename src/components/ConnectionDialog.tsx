@@ -40,6 +40,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
   const [tab, setTab] = useState<Tab>("general");
   const [test, setTest] = useState<TestState>({ kind: "idle" });
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [uriOpen, setUriOpen] = useState(false);
   const [uri, setUri] = useState("");
   const editing = !!initial;
@@ -77,15 +78,24 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
   }
 
   async function save() {
+    if (saving) return;
+    setSaving(true);
+    setError("");
     try {
       const saved = await api.saveProfile(
         { ...p, name: p.name.trim() || `${p.user}@${p.host}/${p.database}` },
         typedPassword(),
         typedSshSecret(),
       );
+      if (Boolean(saved.allowProductionWrites) !== Boolean(p.allowProductionWrites)) {
+        setError("O Kavry em execução não confirmou a permissão de edição. Abra a versão atualizada e tente novamente.");
+        return;
+      }
       onSaved(saved);
     } catch (e) {
       setError(String(e));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -156,6 +166,32 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
             <div className="cd-form">
               <label htmlFor="cd-name">Nome da conexão:</label>
               <input id="cd-name" autoFocus value={p.name} onChange={(e) => set("name", e.target.value)} placeholder={`${p.user}@${p.host}/${p.database}`} />
+              <label htmlFor="connection-environment">Ambiente:</label>
+              <select
+                id="connection-environment"
+                value={p.production ? "prod" : p.local ? "local" : "none"}
+                onChange={(e) => {
+                  const environment = e.target.value;
+                  setP((prev) => ({
+                    ...prev,
+                    production: environment === "prod",
+                    allowProductionWrites: false,
+                    local: environment === "local",
+                  }));
+                }}
+              >
+                <option value="none">Nenhum</option>
+                <option value="local">Local (Dev)</option>
+                <option value="prod">Produção (Prod)</option>
+              </select>
+              {p.production && <>
+                <span />
+                <label className="cd-check">
+                  <input type="checkbox" checked={p.allowProductionWrites ?? false}
+                    onChange={(e) => set("allowProductionWrites", e.target.checked)} />
+                  Permitir edição nesta conexão PROD
+                </label>
+              </>}
               <span className="cd-gap" />
 
               <label htmlFor="cd-host">Host:</label>
@@ -171,7 +207,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               <label htmlFor="cd-user">Usuário:</label>
               <input id="cd-user" className="cd-half" value={p.user} onChange={(e) => set("user", e.target.value)} />
 
-              <label htmlFor="cd-pass">Senha:</label>
+              <label htmlFor="cd-pass">Senha do banco:</label>
               <input id="cd-pass" className="cd-half" type="password" value={password}
                 onChange={(e) => { setPassword(e.target.value); setTest({ kind: "idle" }); }}
                 placeholder={editing && p.savePassword ? "••••••  (mantida)" : ""} />
@@ -195,15 +231,6 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               </select>
               <span />
               <p className="muted cd-hint">Supabase, Neon, RDS e Azure exigem SSL: use "Exigir" ou "Exigir e verificar".</p>
-              <span />
-              <label className="cd-check">
-                <input type="checkbox" checked={p.production} onChange={(e) => set("production", e.target.checked)} />
-                Conexão de produção (só consultas de leitura)
-              </label>
-              <span />
-              <p className="muted cd-hint">
-                Em produção o Kavry bloqueia INSERT, UPDATE, DELETE e DDL vindos do editor e marca a conexão em vermelho.
-              </p>
             </div>
           )}
 
@@ -283,7 +310,6 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
             <div className="cd-result ok"><AnimatedIcon name="check" size={16} />Conexão bem-sucedida em {test.ms} ms · {test.version}</div>
           )}
           {test.kind === "fail" && <div className="cd-result fail">Falha na conexão: {test.error}</div>}
-          {error && <div className="cd-result fail">{error}</div>}
 
           {uriOpen && (
             <div className="cd-uri">
@@ -296,13 +322,14 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
           )}
         </div>
 
+        {error && <div className="cd-result fail cd-save-error" role="alert">{error}</div>}
         <footer className="cd-foot">
           <button onClick={runTest} disabled={test.kind === "testing"}>
             {test.kind === "testing" ? "Testando…" : "Testar conexão"}
           </button>
           <button onClick={() => setUriOpen((v) => !v)}>URI…</button>
           <span className="spacer" />
-          <button className="primary" onClick={save}>OK</button>
+          <button className="primary" onClick={save} disabled={saving}>{saving ? "Salvando…" : "OK"}</button>
           <button onClick={onClose}>Cancelar</button>
         </footer>
       </div>

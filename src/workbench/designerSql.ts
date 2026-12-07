@@ -194,3 +194,10 @@ export function fromServer(d: {
     foreignKeys: d.foreignKeys.map((f) => ({ ...f, orig: f.name })),
   };
 }
+
+export const POSTGRES_COLUMN_TYPES = [
+  "integer", "bigint", "smallint", "serial", "bigserial", "numeric(12,2)", "real", "double precision",
+  "text", "character varying(255)", "character(1)", "boolean", "date", "time without time zone",
+  "timestamp without time zone", "timestamp with time zone", "interval", "uuid", "jsonb", "json",
+  "bytea", "inet", "cidr", "text[]", "integer[]", "tsvector",
+];

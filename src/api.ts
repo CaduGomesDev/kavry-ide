@@ -8,11 +8,17 @@ export interface Profile {
   database: string;
   user: string;
   production: boolean;
+  allowProductionWrites?: boolean;
+  local?: boolean;
   savePassword: boolean;
   remarks: string;
   ssh: SshConfig;
   /** disable | prefer | require | verify-full */
   sslMode: string;
+}
+
+export function isProductionReadOnly(profile: Profile | undefined): boolean {
+  return profile?.production === true && profile.allowProductionWrites !== true;
 }
 
 export interface SshConfig {

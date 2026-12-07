@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
-import { api, ColumnInfo, TableInfo } from "../api";
+import { api, isProductionReadOnly, ColumnInfo, TableInfo } from "../api";
 import { AnimatedIcon } from "../components/AnimatedIcon";
 import { IconButton } from "../components/IconButton";
 import { useWorkbench } from "./context";
-import { alterSql, createSql, DCol, Design, DForeignKey, DIndex, fromServer, validate } from "./designerSql";
+import { alterSql, createSql, DCol, Design, DForeignKey, DIndex, fromServer, POSTGRES_COLUMN_TYPES, validate } from "./designerSql";
 
 export interface DesignerParams {
   conn: string;
@@ -12,13 +12,6 @@ export interface DesignerParams {
   /** Absent: designing a new table. */
   table?: string;
 }
-
-const TYPES = [
-  "integer", "bigint", "smallint", "serial", "bigserial", "numeric(12,2)", "real", "double precision",
-  "text", "character varying(255)", "character(1)", "boolean", "date", "time without time zone",
-  "timestamp without time zone", "timestamp with time zone", "interval", "uuid", "jsonb", "json",
-  "bytea", "inet", "cidr", "text[]", "integer[]", "tsvector",
-];
 
 const ACTIONS: [string, string][] = [["a", "nada (no action)"], ["r", "impedir (restrict)"], ["c", "em cascata"], ["n", "definir NULL"], ["d", "definir padrão"]];
 
@@ -37,12 +30,13 @@ const emptyDesign = (): Design => ({
 export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<DesignerParams>) {
   const wb = useWorkbench();
   const { conn, schema } = params;
-  const production = wb.profiles.find((p) => p.id === conn)?.production ?? false;
+  const productionReadOnly = isProductionReadOnly(wb.profiles.find((p) => p.id === conn));
   const [table, setTable] = useState(params.table);
   const [before, setBefore] = useState<Design | null>(null);
   const [d, setD] = useState<Design>(emptyDesign);
   const [otherIndexes, setOtherIndexes] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("columns");
+  const columnsGrid = useRef<HTMLTableElement>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,15 +137,15 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
 
   return (
     <div className="dz">
-      <datalist id="dz-types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
+      <datalist id="dz-types">{POSTGRES_COLUMN_TYPES.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="dz-head">
         <label>Tabela <input value={d.name} placeholder="nome_da_tabela" onChange={(e) => update((x) => (x.name = e.target.value))} /></label>
         <span className="muted">schema {schema}</span>
         <span className="spacer" />
         {before && <IconButton label="Recarregar" icon="refresh" onClick={() => (!dirty || confirm("Descartar as alterações?")) && load()} />}
         {dirty && before && <button onClick={() => setD(structuredClone(before))}>Descartar</button>}
-        <button className="primary" disabled={busy || !dirty || production} onClick={save}
-          title={production ? "Conexão de produção: somente leitura" : undefined}>
+        <button className="primary" disabled={busy || !dirty || productionReadOnly} onClick={save}
+          title={productionReadOnly ? "Conexão de produção: somente leitura" : undefined}>
           {busy ? "Salvando…" : before ? "Salvar alterações" : "Criar tabela"}
         </button>
       </div>
@@ -160,18 +154,31 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
         {tabs.map(([id, label]) => (
           <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
         ))}
+        {tab === "columns" && (
+          <button type="button" className="ai-hover dz-add" disabled={busy || productionReadOnly}
+            onClick={() => {
+              update((x) => x.columns.push({ name: "", dataType: "text", nullable: true, default: "", comment: "" }));
+              requestAnimationFrame(() => columnsGrid.current?.querySelector<HTMLInputElement>("tbody tr:last-child input")?.focus());
+            }}>
+            <AnimatedIcon name="plus" size={14} /> Adicionar coluna
+          </button>
+        )}
       </nav>
 
-      {production && <div className="te-banner">Conexão de produção: a estrutura só pode ser vista.</div>}
+      {productionReadOnly && <div className="te-banner">Conexão de produção: a estrutura só pode ser vista.</div>}
       {error && <div className="te-banner te-error">{error}</div>}
       {notice && !error && <div className="te-banner te-ok">{notice}</div>}
       {problems.length > 0 && dirty && !error && <div className="te-banner">{problems[0]}</div>}
 
       <div className="dz-body">
         {tab === "columns" && (
-          <table className="te-grid dz-grid">
+          <table className="te-grid dz-grid dz-columns" ref={columnsGrid}>
+            <colgroup>
+              <col /><col className="dz-type-col" /><col className="dz-check-col" />
+              <col className="dz-check-col" /><col /><col /><col className="dz-action-col" />
+            </colgroup>
             <thead>
-              <tr><th>Nome</th><th>Tipo</th><th title="Aceita NULL">Nulo</th><th title="Chave primária">Chave</th><th>Padrão</th><th>Comentário</th><th /></tr>
+              <tr><th>Nome</th><th>Tipo</th><th className="te-sel" title="Aceita NULL">Nulo</th><th title="Chave primária">Chave</th><th>Padrão</th><th>Comentário</th><th /></tr>
             </thead>
             <tbody>
               {d.columns.map((c, i) => {
@@ -204,11 +211,6 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
               })}
             </tbody>
           </table>
-        )}
-        {tab === "columns" && (
-          <button className="ai-hover dz-add" onClick={() => update((x) => x.columns.push({ name: "", dataType: "text", nullable: true, default: "", comment: "" }))}>
-            <AnimatedIcon name="plus" size={14} />Coluna
-          </button>
         )}
 
         {tab === "indexes" && (

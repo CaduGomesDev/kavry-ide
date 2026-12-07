@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
+import { IconButton } from "./IconButton";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { autoMap, detectSeparator, exportData, ExportFormat, FORMATS, importSql, parseCsv } from "../workbench/dataFormats";
 import type { Col, Value } from "../workbench/tableSql";
@@ -9,12 +10,13 @@ interface ExportProps {
   /** Called when a format is chosen; returns the data to export (may query the database). */
   getData: () => Promise<{ columns: string[]; rows: Value[][] }>;
   fileName: string;
+  iconOnly?: boolean;
   target?: { schema: string; table: string };
   onDone?: (msg: string) => void;
 }
 
 /** "Exportar" button with a menu of formats; asks where to save. */
-export function ExportButton({ getData, fileName, target, onDone }: ExportProps) {
+export function ExportButton({ getData, fileName, target, onDone, iconOnly = false }: ExportProps) {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -45,9 +47,14 @@ export function ExportButton({ getData, fileName, target, onDone }: ExportProps)
 
   return (
     <div className="dt-export" ref={ref}>
-      <button className="ai-hover" disabled={busy} onClick={() => setMenu(!menu)} title="Exportar">
-        <AnimatedIcon name="download" size={14} />{busy ? "Exportando…" : "Exportar"}
-      </button>
+      {iconOnly ? (
+        <IconButton label={busy ? "Exportando…" : "Exportar"} icon="download" size={16}
+          disabled={busy} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+      ) : (
+        <button className="ai-hover" disabled={busy} onClick={() => setMenu(!menu)} title="Exportar">
+          <AnimatedIcon name="download" size={14} />{busy ? "Exportando…" : "Exportar"}
+        </button>
+      )}
       {menu && (
         <div className="tb-menu dt-menu" role="menu">
           {FORMATS.map((f) => (

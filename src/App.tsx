@@ -5,7 +5,6 @@ import {
   DockviewReadyEvent,
   DockviewTheme,
   IDockviewPanelProps,
-  IWatermarkPanelProps,
 } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { listen } from "@tauri-apps/api/event";
@@ -15,10 +14,10 @@ import { Sidebar } from "./components/Sidebar";
 import { ConnectionDialog } from "./components/ConnectionDialog";
 import { AccountButton } from "./components/AccountButton";
 import { SettingsModal } from "./components/SettingsModal";
-import { AnimatedIcon } from "./components/AnimatedIcon";
 import { IconButton } from "./components/IconButton";
 import { themeChoice, ThemeChoice, useResolvedTheme } from "./theme";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { AppFooter } from "./components/AppFooter";
 import { TitleBar } from "./components/TitleBar";
 import { Command, CommandPalette, ShortcutsModal } from "./components/CommandPalette";
 import { onOpenTerminal } from "./terminalBus";
@@ -152,6 +151,11 @@ export default function App() {
         connected,
         settings,
         light: theme.light,
+        openQueryForConnection: (conn) => {
+          setActiveId(conn);
+          openQuery();
+        },
+        openDesigner,
         ensureConnected: async () => {
           const id = activeRef.current;
           if (!id) return false;
@@ -170,7 +174,7 @@ export default function App() {
     d.addPanel<QueryParams>({
       id: newId("query"),
       component: "query",
-      title: title ?? `Consulta ${n}`,
+      title: title ?? `Query ${n}`,
       params: { sql, autorun },
     });
   }
@@ -337,7 +341,7 @@ export default function App() {
   }
 
   const commands: Command[] = [
-    { id: "q", group: "Ação", label: "Nova consulta", run: () => openQuery() },
+    { id: "q", group: "Ação", label: "Nova Query", run: () => openQuery() },
     { id: "cc", group: "Agente", label: "Abrir Claude Code", run: launchClaude },
     { id: "cx", group: "Agente", label: "Abrir Codex", run: () => openTerminal("Codex", agents.codexCommand || "codex") },
     { id: "gh", group: "Agente", label: "Abrir terminal GitHub (gh)", run: () => openTerminal("GitHub", agents.shell) },
@@ -367,9 +371,7 @@ export default function App() {
         onSearch={() => setPalette(true)}
         onShortcuts={() => setShortcuts(true)}
         account={<AccountButton connectionCount={profiles.length} onSettings={() => setShowSettings(true)} />}
-      >
-        <button className="ai-hover" onClick={() => openQuery()}><AnimatedIcon name="plus" size={14} />Consulta</button>
-      </TitleBar>
+      />
       <div className="app" style={{ gridTemplateColumns: `${sidebarWidth}px 4px 1fr` }}>
         <Sidebar
           profiles={profiles}
@@ -396,18 +398,17 @@ export default function App() {
 
           <div className="dock">
             <DockviewReact
+              dndStrategy="pointer"
               components={components}
               onReady={onReady}
               theme={theme.light ? kavryLight : kavryDark}
               watermarkComponent={Watermark}
             />
           </div>
-
-          <footer className="statusbar">
-            <span>{status || "Kavry"}</span>
-            <span className="spacer" />
-            <span title={mcp?.error ?? mcp?.url}>{mcp ? (mcp.error ? "MCP: erro" : "MCP ativo") : ""}</span>
-          </footer>
+          <AppFooter>
+            {status && <span className="app-footer-status" role="status" title={status}>{status}</span>}
+            {mcp && <span title={mcp.error ?? mcp.url}>{mcp.error ? "MCP: erro" : "MCP ativo"}</span>}
+          </AppFooter>
         </main>
 
         {dialog && (
@@ -460,11 +461,10 @@ function AppSkeleton() {
   );
 }
 
-function Watermark(_: IWatermarkPanelProps) {
+function Watermark() {
   return (
     <div className="watermark">
       <img src="/kavry.svg" alt="" />
-      <p>Abra uma consulta ou um agente na barra acima.</p>
     </div>
   );
 }

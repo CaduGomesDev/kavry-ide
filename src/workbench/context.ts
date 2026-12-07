@@ -10,6 +10,8 @@ export interface Workbench {
   light: boolean;
   /** Opens the active connection if needed; resolves false on failure. */
   ensureConnected: () => Promise<boolean>;
+  openQueryForConnection: (conn: string) => void;
+  openDesigner: (conn: string, schema: string, table?: string) => void;
 }
 
 export const WorkbenchContext = createContext<Workbench | null>(null);
