@@ -75,6 +75,12 @@ export interface Settings {
     theme: string; // see theme.ts
     zoom: number;
     motion: "on" | "system" | "off";
+    /** Translucent window (desktop shows through). */
+    glass: boolean;
+    /** Percent of the surface that stays opaque, 20–100. */
+    glassOpacity: number;
+    /** Acrylic blur behind the window (Windows). */
+    glassBlur: boolean;
     editorFontSize: number;
     terminalFontSize: number;
     fontFamily: string;
@@ -105,6 +111,12 @@ export interface Account {
   publicRepos: number;
 }
 
+export interface GoogleAccount {
+  name: string | null;
+  email: string;
+  picture: string | null;
+}
+
 export interface McpInfo {
   url: string;
   configPath: string;
@@ -126,8 +138,14 @@ export const api = {
 
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  setWindowGlass: (enabled: boolean, blur: boolean) => invoke<void>("set_window_glass", { enabled, blur }),
   githubAccount: () => invoke<Account | null>("github_account"),
   githubLogout: () => invoke<void>("github_logout"),
+  githubLogin: () => invoke<string>("github_login"),
+  googleConfigured: () => invoke<boolean>("google_configured"),
+  googleAccount: () => invoke<GoogleAccount | null>("google_account"),
+  googleLogin: () => invoke<GoogleAccount>("google_login"),
+  googleLogout: () => invoke<void>("google_logout"),
   machineName: () => invoke<string>("machine_name"),
 
   listProfiles: () => invoke<Profile[]>("list_profiles"),

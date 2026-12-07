@@ -4,6 +4,7 @@ mod db;
 mod design;
 mod er;
 mod files;
+mod google;
 mod mcp;
 mod objects;
 mod profiles;
@@ -52,9 +53,15 @@ pub fn run() {
             pty::pty_kill,
             settings::get_settings,
             settings::save_settings,
+            settings::set_window_glass,
             account::github_account,
             account::github_logout,
+            account::github_login,
             account::machine_name,
+            google::google_configured,
+            google::google_account,
+            google::google_login,
+            google::google_logout,
             mcp::mcp_info,
             mcp::mcp_ui_reply,
             mcp::mcp_set_active,

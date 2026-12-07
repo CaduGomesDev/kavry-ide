@@ -15,6 +15,7 @@
         "title": "Kavry",
         "decorations": false,
         "dragDropEnabled": false,
+        "transparent": true,
         "width": 1400,
         "height": 900
       }

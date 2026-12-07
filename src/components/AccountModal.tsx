@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
-import { Account, api } from "../api";
+import { api } from "../api";
+import { Session } from "../session";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 
 interface Props {
-  account: Account | null;
-  error: string;
+  session: Session;
   connectionCount: number;
   onClose: () => void;
-  onLogin: () => void;
+  onSwitch: () => void;
   onLogout: () => void;
 }
 
@@ -20,7 +20,8 @@ const initials = (s: string) =>
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("pt-BR") : "—";
 
-export function AccountModal({ account, error, connectionCount, onClose, onLogin, onLogout }: Props) {
+export function AccountModal({ session, connectionCount, onClose, onSwitch, onLogout }: Props) {
+  const { github, google } = session;
   const [machine, setMachine] = useState("");
   const [imgOk, setImgOk] = useState(true);
   const [version, setVersion] = useState("");
@@ -32,7 +33,9 @@ export function AccountModal({ account, error, connectionCount, onClose, onLogin
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const displayName = account ? account.name || account.login : "";
+  const displayName = github?.name || google?.name || github?.login || google?.email || "";
+  const avatar = github?.avatarUrl ?? google?.picture ?? null;
+  const email = github?.email ?? google?.email ?? (github ? `@${github.login}` : "");
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -47,56 +50,62 @@ export function AccountModal({ account, error, connectionCount, onClose, onLogin
         </header>
 
         <div className="am-body">
-          {account ? (
-            <>
-              <section className="am-card">
-                <div className="am-avatar">
-                  {imgOk && account.avatarUrl
-                    ? <img src={account.avatarUrl} alt="" onError={() => setImgOk(false)} />
-                    : initials(displayName)}
-                </div>
-                <div className="am-id">
-                  <strong>{displayName}</strong>
-                  <span>{account.email ?? `@${account.login}`}</span>
-                  <div className="am-badges">
-                    <span className="badge-pill"><AnimatedIcon name="github" size={11} />GitHub</span>
-                    <span className="badge-pill ok"><i className="dot on" />Conectado</span>
-                  </div>
-                </div>
-              </section>
-
-              <h3 className="am-section">Conta</h3>
-              <dl className="am-list">
-                <dt>Usuário</dt><dd>@{account.login}</dd>
-                <dt>Membro do GitHub desde</dt><dd>{date(account.createdAt)}</dd>
-                <dt>Perfil</dt>
-                <dd><a className="am-link" onClick={() => openUrl(account.htmlUrl)}>{account.htmlUrl.replace("https://", "")}</a></dd>
-                <dt>Repositórios públicos</dt><dd>{account.publicRepos}</dd>
-                <dt>Conexões</dt><dd>{connectionCount} nesta máquina</dd>
-              </dl>
-
-              <h3 className="am-section">Máquina</h3>
-              <div className="am-machine">
-                <AnimatedIcon name="monitor" size={18} className="accent" />
-                <strong>{machine}</strong>
-                <span className="badge-pill">esta</span>
-                <span className="muted am-right">em uso agora</span>
+          <section className="am-card">
+            <div className="am-avatar">
+              {imgOk && avatar
+                ? <img src={avatar} alt="" referrerPolicy="no-referrer" onError={() => setImgOk(false)} />
+                : initials(displayName)}
+            </div>
+            <div className="am-id">
+              <strong>{displayName}</strong>
+              <span>{email}</span>
+              <div className="am-badges">
+                {github && <span className="badge-pill"><AnimatedIcon name="github" size={11} />GitHub</span>}
+                {google && <span className="badge-pill">Google</span>}
+                <span className="badge-pill ok"><i className="dot on" />Conectado</span>
               </div>
+            </div>
+          </section>
 
-              <h3 className="am-section">Troca de conta</h3>
-              <p className="muted am-note">
-                O login é o mesmo do GitHub CLI (<code>gh</code>). Trocar de conta abre o login do GitHub para entrar
-                com outra; sair também desconecta o <code>gh</code> neste computador.
-              </p>
+          {github && (
+            <>
+              <h3 className="am-section">GitHub</h3>
+              <dl className="am-list">
+                <dt>Usuário</dt><dd>@{github.login}</dd>
+                <dt>Membro do GitHub desde</dt><dd>{date(github.createdAt)}</dd>
+                <dt>Perfil</dt>
+                <dd><a className="am-link" onClick={() => openUrl(github.htmlUrl)}>{github.htmlUrl.replace("https://", "")}</a></dd>
+                <dt>Repositórios públicos</dt><dd>{github.publicRepos}</dd>
+              </dl>
             </>
-          ) : (
-            <section className="am-empty">
-              <div className="am-avatar">?</div>
-              <strong>Você não está conectado</strong>
-              <p className="muted">{error || "Entre com sua conta do GitHub para ver seu perfil e usar PRs e agentes com ela."}</p>
-              <button className="primary ai-hover" onClick={onLogin}><AnimatedIcon name="github" size={14} />Entrar com GitHub</button>
-            </section>
           )}
+
+          {google && (
+            <>
+              <h3 className="am-section">Google</h3>
+              <dl className="am-list">
+                <dt>Nome</dt><dd>{google.name ?? "—"}</dd>
+                <dt>E-mail</dt><dd>{google.email}</dd>
+              </dl>
+            </>
+          )}
+
+          {!github && (
+            <p className="muted am-note">
+              PRs e agentes usam o GitHub CLI (<code>gh</code>). Para usá-los, entre também com o GitHub em "Trocar de conta".
+            </p>
+          )}
+
+          <h3 className="am-section">Máquina</h3>
+          <div className="am-machine">
+            <AnimatedIcon name="monitor" size={18} className="accent" />
+            <strong>{machine}</strong>
+            <span className="badge-pill">esta</span>
+            <span className="muted am-right">em uso agora</span>
+          </div>
+          <dl className="am-list">
+            <dt>Conexões</dt><dd>{connectionCount} nesta máquina</dd>
+          </dl>
 
           <h3 className="am-section">Aplicativo</h3>
           <dl className="am-list">
@@ -105,11 +114,9 @@ export function AccountModal({ account, error, connectionCount, onClose, onLogin
         </div>
 
         <footer className="am-foot">
-          {account && (
-            <button className="ai-hover" onClick={onLogin}><AnimatedIcon name="user" size={15} />Trocar de conta</button>
-          )}
+          <button className="ai-hover" onClick={onSwitch}><AnimatedIcon name="user" size={15} />Trocar de conta</button>
           <span className="spacer" />
-          {account && <button className="danger-btn ai-hover" onClick={onLogout}><AnimatedIcon name="logout" size={15} />Sair da conta</button>}
+          <button className="danger-btn ai-hover" onClick={onLogout}><AnimatedIcon name="logout" size={15} />Sair da conta</button>
           <button onClick={onClose}>Fechar</button>
         </footer>
       </div>

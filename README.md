@@ -31,6 +31,28 @@ pnpm tauri build    # instalador
 
 > `src-tauri/.cargo/config.toml` limita a compilação a 2 jobs para não estourar memória no Windows. Aumente se tiver folga.
 
+## Login
+
+Ao abrir, o Kavry pede login com **GitHub** ou **Google** (sem cadastro nem senha).
+
+- **GitHub**: usa o GitHub CLI (`gh auth login --web`); o app mostra o código para digitar no navegador.
+- **Google**: OAuth para apps desktop (PKCE + retorno em `127.0.0.1`). Só o perfil (nome, e-mail, foto) é salvo,
+  em `google-account.json` na pasta de dados do app; nenhum token fica guardado.
+
+### Configurar o Google
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), configure a tela de consentimento
+   OAuth e crie um **ID do cliente OAuth** do tipo **App para computador**.
+2. Defina as variáveis antes de rodar ou compilar (no build elas ficam embutidas no app):
+
+```powershell
+$env:KAVRY_GOOGLE_CLIENT_ID = "xxxx.apps.googleusercontent.com"
+$env:KAVRY_GOOGLE_CLIENT_SECRET = "GOCSPX-..."
+pnpm tauri dev
+```
+
+Sem elas, o botão "Continuar com Google" avisa que o login não está configurado.
+
 ## Estrutura
 
 ```

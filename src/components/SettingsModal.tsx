@@ -141,6 +141,29 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
       ),
     },
     {
+      section: "appearance", title: "Efeito de vidro", keywords: "transparência transparente vidro acrylic fundo desktop",
+      desc: "A janela deixa o desktop aparecer atrás do app, como um vidro. Menus, diálogos e campos continuam opacos. Desligado, o app fica exatamente como sempre foi.",
+      control: <Toggle on={s.appearance.glass ?? false} onChange={(v) => set("appearance", "glass", v)} />,
+    },
+    ...(s.appearance.glass ? [
+      {
+        section: "appearance" as SectionId, title: "Opacidade do vidro", keywords: "transparência opacidade vidro",
+        desc: "Quanto o app cobre do desktop. Com o desfoque ligado, o que fica atrás vira borrão e dá para descer abaixo do padrão (85%); sem ele, o texto dos outros programas começa a competir com o do app.",
+        control: (
+          <div className="glass-range">
+            <input type="range" min={20} max={100} value={s.appearance.glassOpacity ?? 85}
+              onChange={(e) => set("appearance", "glassOpacity", Number(e.target.value))} />
+            <span>{s.appearance.glassOpacity ?? 85}%</span>
+          </div>
+        ),
+      },
+      {
+        section: "appearance" as SectionId, title: "Desfocar o fundo do vidro", keywords: "blur desfoque acrylic vidro",
+        desc: "Desfoca o desktop e as janelas atrás do app (o Acrylic do Windows), em vez de deixá-los nítidos. Fora de foco, o Windows troca o desfoque por uma cor lisa. Se a janela travar ao arrastar ou redimensionar (Windows 10), desligue.",
+        control: <Toggle on={s.appearance.glassBlur ?? true} onChange={(v) => set("appearance", "glassBlur", v)} />,
+      },
+    ] : []),
+    {
       section: "appearance", title: "Animações", keywords: "movimento efeitos micro-interações reduzir acessibilidade",
       desc: "Efeitos de hover, ícones animados e transições. \"Seguir o sistema\" desliga quando o Windows está com animações desativadas.",
       control: (
@@ -155,14 +178,6 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
       section: "appearance", title: "Fonte do editor e terminal", keywords: "monoespaçada font family",
       desc: "Lista de fontes em ordem de preferência.",
       control: <input className="w-wide" value={s.appearance.fontFamily} onChange={(e) => set("appearance", "fontFamily", e.target.value)} />,
-    },
-    {
-      section: "appearance", title: "Tamanho da fonte no editor", keywords: "font size sql",
-      control: <NumberStepper label="Tamanho da fonte no editor" min={9} max={32} value={s.appearance.editorFontSize} onChange={(v) => set("appearance", "editorFontSize", v)} />,
-    },
-    {
-      section: "appearance", title: "Tamanho da fonte no terminal", keywords: "font size agentes",
-      control: <NumberStepper label="Tamanho da fonte no terminal" min={9} max={32} value={s.appearance.terminalFontSize} onChange={(v) => set("appearance", "terminalFontSize", v)} />,
     },
     {
       section: "editor", title: "Máximo de linhas por resultado", keywords: "limite grade resultados rows",

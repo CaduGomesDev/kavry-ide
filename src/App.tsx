@@ -92,6 +92,19 @@ export default function App() {
     getCurrentWebview().setZoom(zoom / 100).catch(() => {});
   }, [zoom]);
 
+  // Glass: translucent surface (CSS) plus the native Acrylic backdrop.
+  const glass = settings?.appearance.glass ?? false;
+  const glassOpacity = settings?.appearance.glassOpacity ?? 85;
+  const glassBlur = settings?.appearance.glassBlur ?? true;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.glass = String(glass);
+    root.style.setProperty("--glass", String(Math.min(100, Math.max(20, glassOpacity)) / 100));
+  }, [glass, glassOpacity]);
+  useEffect(() => {
+    api.setWindowGlass(glass, glassBlur).catch(() => {});
+  }, [glass, glassBlur]);
+
   // Ctrl+, opens Preferences.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -357,14 +370,11 @@ export default function App() {
       run: () => { connect(p.id); },
     })),
   ];
-  const busy = status.endsWith("…");
 
   return (
     <WorkbenchContext.Provider value={workbench}>
      <div className="shell">
       <TitleBar
-        busy={busy}
-        busyLabel={status}
         theme={themeChoice(settings.appearance.theme)}
         light={theme.light}
         onTheme={setTheme}

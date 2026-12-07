@@ -53,7 +53,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
   const [focus, setFocus] = useState<Cell | null>(null);
   const [importFile, setImportFile] = useState<{ path: string; text: string } | null>(null);
 
-  const [insertMenu, setInsertMenu] = useState<{ x: number; y: number } | null>(null);
+  const [insertMenu, setInsertMenu] = useState<{ x: number; y: number; trigger: "table-add" } | null>(null);
   const [addingColumn, setAddingColumn] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -284,16 +284,20 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
             <button className="primary" onClick={save} disabled={loading}>Salvar {dirty}</button>
           </>}
           <div className="te-table-actions" role="group" aria-label="Ações da tabela">
-            <IconButton label="Inserir" icon="plus" size={16} aria-haspopup="menu"
-              aria-expanded={writableTable && insertMenu !== null} disabled={loading || !writableTable}
-              title={readOnlyReason ?? (isView ? "View: somente leitura." : undefined)}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                const anchor = e.currentTarget.getBoundingClientRect();
-                setInsertMenu((open) => open ? null : { x: anchor.left, y: anchor.bottom + 4 });
-              }} />
-            <IconButton label="Nova tabela" icon="table-add" size={16} disabled={productionReadOnly}
-              title={readOnlyReason} onClick={() => wb.openDesigner(conn, schema)} />
+            {(["table-add"] as const).map((icon) => (
+              <IconButton key={icon} label="Inserir"
+                icon={icon} size={16} aria-haspopup="menu" aria-expanded={insertMenu?.trigger === icon}
+                disabled={loading || productionReadOnly} title={readOnlyReason}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  const anchor = e.currentTarget.getBoundingClientRect();
+                  setInsertMenu((open) => open?.trigger === icon ? null : {
+                    x: anchor.left,
+                    y: anchor.bottom + 4,
+                    trigger: icon,
+                  });
+                }} />
+            ))}
             <ExportButton iconOnly fileName={table} target={{ schema, table }}
               onDone={(m) => (m.startsWith("Falha") ? setError(m) : setNotice(m))}
               getData={async () => {
@@ -382,11 +386,12 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </div>
         )}
 
-        {insertMenu && writableTable && createPortal(
+        {insertMenu && !productionReadOnly && createPortal(
           <ContextMenu {...insertMenu} onClose={() => setInsertMenu(null)} items={[
-            { label: "Inserir linha", run: addRow },
-            { label: "Inserir coluna", disabled: dirty > 0, run: () => setAddingColumn(true) },
-            { label: "Importar CSV", disabled: dirty > 0, run: importCsv },
+            { label: "Inserir linha", disabled: !writableTable, run: addRow },
+            { label: "Inserir coluna", disabled: !writableTable || dirty > 0, run: () => setAddingColumn(true) },
+            { label: "Importar CSV", disabled: !writableTable || dirty > 0, run: importCsv },
+            { label: "Nova tabela", run: () => wb.openDesigner(conn, schema) },
           ]} />, document.body,
         )}
 

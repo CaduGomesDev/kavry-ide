@@ -16,6 +16,12 @@ pub struct Appearance {
     pub zoom: u16,
     /// "on" | "system" | "off". "system" follows the OS reduce-motion flag.
     pub motion: String,
+    /// Translucent window: the desktop shows through the app.
+    pub glass: bool,
+    /// Percent of the surface kept opaque while glass is on.
+    pub glass_opacity: u8,
+    /// Blur what is behind the window (Windows Acrylic).
+    pub glass_blur: bool,
     pub editor_font_size: u8,
     pub terminal_font_size: u8,
     pub font_family: String,
@@ -27,6 +33,9 @@ impl Default for Appearance {
             theme: "umbra".into(),
             zoom: 100,
             motion: "on".into(),
+            glass: false,
+            glass_opacity: 85,
+            glass_blur: true,
             editor_font_size: 14,
             terminal_font_size: 13,
             font_family: "Cascadia Code, Consolas, monospace".into(),
@@ -114,4 +123,17 @@ pub fn save_settings(
     fs::write(path(&app)?, raw).map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = Some(settings.clone());
     Ok(settings)
+}
+
+/// Applies or removes the native backdrop behind the (transparent) window.
+#[tauri::command]
+pub fn set_window_glass(window: tauri::Window, enabled: bool, blur: bool) -> Result<(), String> {
+    use tauri::window::{Effect, EffectsBuilder};
+    if enabled && blur {
+        window
+            .set_effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
+            .map_err(|e| e.to_string())
+    } else {
+        window.set_effects(None).map_err(|e| e.to_string())
+    }
 }

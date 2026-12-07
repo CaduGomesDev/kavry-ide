@@ -228,9 +228,9 @@ const defineThemes: BeforeMount = (monaco) => {
     inherit: true,
     rules: [{ token: "keyword", foreground: "F26B1D", fontStyle: "bold" }],
     colors: {
-      "editor.background": "#17110C",
+      "editor.background": "#00000000",
       "editor.foreground": "#FFF7F0",
-      "editor.lineHighlightBackground": "#231A13",
+      "editor.lineHighlightBackground": "#F26B1D12",
       "editorCursor.foreground": "#F26B1D",
       "editor.selectionBackground": "#F26B1D44",
       "editorLineNumber.foreground": "#5E4E42",
@@ -241,9 +241,9 @@ const defineThemes: BeforeMount = (monaco) => {
     inherit: true,
     rules: [{ token: "keyword", foreground: "D2560F", fontStyle: "bold" }],
     colors: {
-      "editor.background": "#FFF7F0",
+      "editor.background": "#00000000",
       "editor.foreground": "#17110C",
-      "editor.lineHighlightBackground": "#F8EADD",
+      "editor.lineHighlightBackground": "#F26B1D14",
       "editorCursor.foreground": "#F26B1D",
       "editor.selectionBackground": "#F26B1D33",
       "editorLineNumber.foreground": "#B8A595",

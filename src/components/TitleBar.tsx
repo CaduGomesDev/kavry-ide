@@ -3,10 +3,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ThemeChoice } from "../theme";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
+import { Weather } from "./Weather";
 
 interface Props {
-  busy: boolean;
-  busyLabel: string;
   theme: ThemeChoice;
   light: boolean;
   onTheme: (t: ThemeChoice) => void;
@@ -24,7 +23,7 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 ];
 
 /** Custom title bar (the native frame is off): drag area, actions, window buttons. */
-export function TitleBar({ busy, busyLabel, theme, light, onTheme, onSearch, onShortcuts, account }: Props) {
+export function TitleBar({ theme, light, onTheme, onSearch, onShortcuts, account }: Props) {
   const win = getCurrentWindow();
   const [maximized, setMaximized] = useState(false);
   const [themeMenu, setThemeMenu] = useState(false);
@@ -60,13 +59,7 @@ export function TitleBar({ busy, busyLabel, theme, light, onTheme, onSearch, onS
       </button>
       <span className="tb-sep" />
 
-      <IconButton
-        label={busy ? busyLabel : "Nenhuma atividade"}
-        icon="activity"
-        size={18}
-        className={busy ? "is-busy" : ""}
-        onClick={() => {}}
-      />
+      <Weather />
 
       <div className="tb-theme" ref={themeRef}>
         <IconButton label="Tema" className={`tb-theme-btn ${themeMenu ? "is-open" : ""}`} onClick={() => setThemeMenu(!themeMenu)}>

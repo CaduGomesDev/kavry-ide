@@ -7,8 +7,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { api } from "../api";
 
-export const DARK: ITheme = { background: "#120D09", foreground: "#FFF7F0", cursor: "#F26B1D", selectionBackground: "#F26B1D55" };
-export const LIGHT: ITheme = { background: "#FFF7F0", foreground: "#17110C", cursor: "#F26B1D", selectionBackground: "#F26B1D44" };
+export const DARK: ITheme = { background: "#00000000", foreground: "#FFF7F0", cursor: "#F26B1D", selectionBackground: "#F26B1D55" };
+export const LIGHT: ITheme = { background: "#00000000", foreground: "#17110C", cursor: "#F26B1D", selectionBackground: "#F26B1D44" };
 
 export interface TermOptions {
   program: string;
@@ -31,7 +31,7 @@ interface Session {
 const sessions = new Map<string, Session>();
 
 function create(key: string, o: TermOptions): Session {
-  const term = new XTerm({ fontFamily: o.fontFamily, fontSize: o.fontSize, cursorBlink: true,
+  const term = new XTerm({ fontFamily: o.fontFamily, fontSize: o.fontSize, cursorBlink: true, allowTransparency: true,
     // Keep history, and tell xterm the output comes from Windows ConPTY so
     // its repaints do not wipe what scrolled off the screen.
     scrollback: 10000,
