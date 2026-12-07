@@ -1,0 +1,39 @@
+[package]
+name = "kavry"
+version = "0.1.0"
+description = "Kavry - IDE de banco de dados com agentes"
+authors = ["CaduGomesDev"]
+edition = "2024"
+
+[lib]
+# The `_lib` suffix avoids a name clash with the bin on Windows.
+name = "kavry_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-postgres = "0.7"
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+portable-pty = "0.9"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Lighter dev builds (less RAM while compiling the big `windows` crate).
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+debug = 0

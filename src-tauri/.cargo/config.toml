@@ -1,0 +1,3 @@
+[build]
+# Limited to keep RAM in check on Windows; raise if you have headroom.
+jobs = 2
