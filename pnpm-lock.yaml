@@ -23,6 +23,9 @@ importers:
       '@xterm/xterm':
         specifier: ^6.0.0
         version: 6.0.0
+      dockview-react:
+        specifier: ^8.11.1
+        version: 8.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -292,6 +295,18 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  dockview-core@8.11.1:
+    resolution: {integrity: sha512-i/SeMMke/i08MdFO9DvQNR06dZNGBIzP/V3oKw8lhxaZDltjUkv97ch6RKSmMbIb54X4Dr3Edotcc+p+nUwfZw==}
+
+  dockview-react@8.11.1:
+    resolution: {integrity: sha512-52BlHgJ9KadQ33pQhHiM/lZDmPbSjNi/m8icpGr6Sr1UOtwUwcLQeLtVbz4bfFHaymTNn8Tn3o33XagNmGfIgg==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  dockview@8.11.1:
+    resolution: {integrity: sha512-a5taS1AWXiyuqMzrzwouwW3nn6GIxUjnfNGKm2YLhQ+t+3k6Zb0S1lnEngwfWYX2wwctI5z0FT77/YxyuCArGA==}
 
   dompurify@3.4.17:
     resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
@@ -635,6 +650,18 @@ snapshots:
   csstype@3.2.4: {}
 
   detect-libc@2.1.2: {}
+
+  dockview-core@8.11.1: {}
+
+  dockview-react@8.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      dockview: 8.11.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  dockview@8.11.1:
+    dependencies:
+      dockview-core: 8.11.1
 
   dompurify@3.4.17:
     optionalDependencies:

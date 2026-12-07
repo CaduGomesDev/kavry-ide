@@ -50,6 +50,13 @@ pub fn pty_spawn(
         cmd.cwd(dir);
     }
     cmd.env("TERM", "xterm-256color");
+    // If Kavry itself was launched from a Claude Code session, don't let the
+    // agents inherit its session markers (they'd think they are sub-sessions).
+    for (key, _) in std::env::vars() {
+        if key.starts_with("CLAUDE_CODE_") || key == "CLAUDECODE" {
+            cmd.env_remove(key);
+        }
+    }
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);

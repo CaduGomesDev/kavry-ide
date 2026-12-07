@@ -1,0 +1,143 @@
+/* Kavry micro-interactions. Loaded once, globally (main.tsx).
+   Colors come from the theme tokens in App.css (--accent, --bg3, --fg…). */
+
+:root { --fx-color: var(--accent); }
+
+/* ---------- Icons --------------------------------------------------------
+   .ai-hover = the clickable element containing the icon; hovering it
+   animates the icon. */
+.ai-hover svg { overflow: visible; }
+.ai-hover svg * { transform-box: view-box; }
+/* Text + icon buttons: icon and label side by side. Rows, labels and icon-only buttons keep their own layout. */
+button.ai-hover:not(.icon-btn) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Config · gira */
+.ai-settings { transition: transform .6s cubic-bezier(.34,1.56,.64,1); }
+.ai-hover:hover .ai-settings { transform: rotate(180deg); }
+
+/* Lixeira · abre a tampa */
+.ai-trash-lid { transform-origin: 3px 6px; transition: transform .3s ease; }
+.ai-hover:hover .ai-trash-lid { transform: translateY(-2px) rotate(-12deg); }
+
+/* Sair · seta empurra */
+.ai-logout-arrow { transition: transform .3s ease; }
+.ai-hover:hover .ai-logout-arrow { transform: translateX(3px); }
+
+/* Adicionar · gira 90° */
+.ai-plus { transition: transform .3s ease; }
+.ai-hover:hover .ai-plus { transform: rotate(90deg); }
+
+/* Seta · desliza (caret da árvore; aberto = gira para baixo) */
+.ai-arrow { transition: transform .3s ease; }
+.ai-hover:hover .ai-arrow { transform: translateX(2px); }
+.ai-arrow.is-open { transform: rotate(90deg); }
+.ai-hover:hover .ai-arrow.is-open { transform: rotate(90deg) translateY(-1px); }
+
+/* Executar: o play avança, como uma seta */
+.ai-play { transition: transform .3s ease; }
+.ai-hover:hover .ai-play { transform: translateX(2px) scale(1.1); }
+
+/* Perfil · pulo (avatar da conta) */
+.ai-hover:hover .ai-user-head { animation: ai-hop .5s ease; }
+@keyframes ai-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-3px); } 70% { transform: translateY(1px); } }
+
+/* Genérica: escala 1.1 + leve rotação */
+.ai-generic { transition: transform .3s ease; }
+.ai-hover:hover .ai-generic { transform: scale(1.1) rotate(-8deg); }
+.ai-hover:hover .ai-x { transform: scale(1.1) rotate(90deg); }
+
+/* Check · desenha (também ao aparecer no card selecionado) */
+.ai-check-path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: ai-draw .5s ease; }
+.ai-hover:hover .ai-check-path { animation: ai-draw .5s ease; }
+@keyframes ai-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Busca · inclina */
+.ai-search { transition: transform .3s ease; }
+.ai-hover:hover .ai-search, .ai-hover:focus-within .ai-search { transform: rotate(-12deg) scale(1.1); }
+
+/* Download · seta desce */
+.ai-hover:hover .ai-dl-arrow { animation: ai-down .7s ease; }
+@keyframes ai-down { 0%,100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+/* Upload · seta sobe */
+.ai-hover:hover .ai-up-arrow { animation: ai-up .7s ease; }
+@keyframes ai-up { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* Atualizar · gira 360° */
+.ai-refresh { transition: transform .7s ease; }
+.ai-hover:hover .ai-refresh { transform: rotate(360deg); }
+
+/* Copiar · folhas separam */
+.ai-copy-front, .ai-copy-back { transition: transform .3s ease; }
+.ai-hover:hover .ai-copy-front { transform: translate(1px, 1px); }
+.ai-hover:hover .ai-copy-back { transform: translate(-1px, -1px); }
+
+/* Estrela · gira e cresce */
+.ai-star { transition: transform .5s cubic-bezier(.34,1.56,.64,1); }
+.ai-hover:hover .ai-star { transform: rotate(72deg) scale(1.15); }
+
+/* ---------- Buttons ------------------------------------------------------ */
+
+/* Todos os botões afundam ao clicar */
+button { transition: background .2s ease, border-color .2s ease, color .2s ease, box-shadow .3s ease, transform .3s ease; }
+button:not(:disabled):active { transform: scale(.95); transition: transform .08s ease; }
+
+/* Botões só de ícone: box de fundo que fica + contorno com brilho que dispersa */
+.fx-og { position: relative; }
+.fx-og::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit;
+  border: 1.5px solid var(--fx-color);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--fx-color) 35%, transparent),
+              0 0 18px color-mix(in srgb, var(--fx-color) 55%, transparent);
+  opacity: 0; pointer-events: none;
+}
+/* hover: só a box sutil FICA; o ícone clareia para a cor do texto (branco no Umbra) */
+.fx-og { transition: color .25s ease, background .25s ease, border-color .25s ease; }
+.fx-og:hover, .fx-og:focus-visible { color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); border-color: transparent; outline: none; }
+.fx-og:hover::after, .fx-og:focus-visible::after { animation: fx-og-flash .35s ease-out forwards; }
+@keyframes fx-og-flash { 0% { opacity: 1; transform: scale(.55); } 40% { opacity: .9; } 100% { opacity: 0; transform: scale(1.4); } }
+
+/* Botões principais: brilho + sobe 1px */
+button.primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent),
+              0 8px 30px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+button.primary:not(:disabled):active { transform: translateY(0) scale(.95); }
+
+/* ---------- Status / loading -------------------------------------------- */
+
+/* Conexão aberta: bolinha pulsando */
+.dot.on { position: relative; }
+.dot.on::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: var(--ok); animation: fx-ping 1.4s cubic-bezier(0,0,.2,1) infinite;
+}
+@keyframes fx-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+
+/* Skeleton no formato da tela enquanto o app carrega */
+.fx-skel-app { display: grid; grid-template-columns: 280px 1fr; height: 100%; background: var(--bg); }
+.fx-skel-side { background: var(--bg2); border-right: 1px solid var(--border); padding: 14px 12px; display: grid; align-content: start; gap: 12px; }
+.fx-skel-main { display: grid; grid-template-rows: 40px 1fr; gap: 12px; padding: 12px; }
+.fx-skel-app i {
+  display: block; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg3) 25%, var(--border) 50%, var(--bg3) 75%);
+  background-size: 200% 100%; animation: fx-sk 1.4s ease infinite;
+}
+.fx-skel-app .sk-brand { width: 60%; height: 26px; }
+.fx-skel-app .sk-short { width: 45%; }
+.fx-skel-app .sk-bar { height: 100%; }
+.fx-skel-app .sk-block { height: 100%; border-radius: 8px; }
+@keyframes fx-sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- Acessibilidade ---------------------------------------------- */
+/* Preferência "Animações": "off" sempre reduz; "system" reduz quando o sistema pede. */
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :root[data-motion="system"] *, :root[data-motion="system"] *::before, :root[data-motion="system"] *::after { animation: none !important; transition: none !important; } }
+
+/* Icon-only buttons keep the icon centered (.ai-hover above sets inline-flex). */
+.icon-btn.ai-hover, .node-actions .ai-hover { display: inline-grid; place-items: center; gap: 0; }
+.account-menu > button.ai-hover, .am-foot button.ai-hover { justify-content: flex-start; }
+.icon-btn svg { display: block; transform-origin: 50% 50%; }
+/* Icon-only buttons never take text-button padding (keeps the glyph centered). */
+.icon-btn, .node-actions button { padding: 0 !important; line-height: 0; }

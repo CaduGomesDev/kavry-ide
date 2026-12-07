@@ -9,9 +9,11 @@ Feito com **Tauri 2** (Rust) + **React/TypeScript**.
 - **PostgreSQL**: perfis de conexão; senha guardada no cofre do sistema (Windows Credential Manager / Keychain), nunca em disco
 - Árvore de objetos: schemas → tabelas/views → colunas (duplo clique na tabela abre os dados)
 - Editor SQL (Monaco) — `Ctrl+Enter` / `F5` executa a seleção ou o script inteiro; vários statements geram várias abas de resultado
-- Grade de resultados virtualizada (até 10.000 linhas por statement)
+- Grade de resultados virtualizada (limite de linhas configurável)
 - Conexões marcadas como **produção** só aceitam consultas de leitura
-- Painel de agentes: abas de terminal com `claude`, `codex`, shell para `gh` ou shell livre
+- Layout estilo VS Code: consultas e terminais (Claude Code, Codex, gh, shell) são abas que podem ser arrastadas, divididas e redimensionadas; o layout é salvo entre sessões
+- Conta: login com GitHub via `gh auth login` (o mesmo login serve para PRs e para os agentes)
+- Preferências (Ctrl+,): busca, temas Sistema/Ocre/Siena/Umbra, zoom, fontes, editor SQL (limite de linhas, timeout, confirmação de UPDATE/DELETE sem WHERE), agentes (comandos, shell, pasta) e conexões (importar/exportar sem senhas)
 
 ## Pré-requisitos
 
@@ -41,10 +43,27 @@ src-tauri/src/
   pty.rs              terminais reais (ConPTY) para os agentes
 ```
 
+## MCP do Kavry
+
+O Kavry roda um servidor MCP local (`http://127.0.0.1:47821/mcp`, token em `%APPDATA%/com.cadu-gomes.kavry/mcp-token`).
+O Claude Code aberto pelo botão da barra superior já entra conectado (`--mcp-config`). Ferramentas:
+
+| Ferramenta | O que faz |
+|---|---|
+| `list_connections` | conexões salvas, abertas, ativa e de produção |
+| `list_schemas`, `list_tables`, `describe_table` | explorar o schema |
+| `run_query` | SQL somente leitura, devolve as linhas |
+| `execute_sql` | SQL de escrita — o usuário aprova na IDE; produção sempre recusa |
+| `open_query_tab` | abre uma aba de consulta com SQL (opcionalmente executando) |
+| `get_editor` | SQL da aba ativa e conexão ativa |
+| `set_active_connection` | troca a conexão ativa |
+
+Para usar fora do Kavry: Preferências → IA e terminais → copiar o comando `claude mcp add ...`.
+
 ## Próximos passos
 
-- Servidor MCP do Kavry: expor a conexão ativa (schema, consultas só-leitura, EXPLAIN) para o Claude Code e o Codex
 - TLS/SSL nas conexões e túnel SSH
 - Edição inline na grade, exportação CSV/JSON/XLSX
 - Autocomplete de SQL a partir do schema
 - Diagrama ER
+- MCP também no Codex

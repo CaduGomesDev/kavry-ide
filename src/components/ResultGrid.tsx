@@ -42,7 +42,7 @@ export function ResultGrid({ result }: { result: QueryResult }) {
         </div>
       </div>
       <div className="grid-status">
-        {result.rows.length} linha(s){result.truncated ? " (limitado a 10.000)" : ""} · {result.elapsedMs} ms
+        {result.rows.length} linha(s){result.truncated ? " (limite configurado atingido)" : ""} · {result.elapsedMs} ms
       </div>
     </div>
   );

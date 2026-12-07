@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api, ColumnInfo, Profile, TableInfo } from "../api";
+import { AnimatedIcon } from "./AnimatedIcon";
+import { IconButton } from "./IconButton";
 
 interface Props {
   profiles: Profile[];
@@ -52,28 +54,33 @@ export function Sidebar(props: Props) {
 
   return (
     <aside className="sidebar">
+      <div className="brand">
+        <img src="/kavry.svg" alt="" />
+        <span>kavry</span>
+      </div>
       <div className="sidebar-head">
         <span>Conexões</span>
-        <button onClick={props.onNew} title="Nova conexão">＋</button>
+        <IconButton label="Nova conexão" icon="plus" size={14} onClick={props.onNew} />
       </div>
+      <div className="tree-wrap">
       <ul className="tree">
         {profiles.map((p) => (
           <li key={p.id}>
             <div
-              className={`node conn ${activeId === p.id ? "active" : ""}`}
+              className={`node conn ai-hover ${activeId === p.id ? "active" : ""}`}
               onClick={() => props.onSelect(p.id)}
               onDoubleClick={() => expandConn(p.id)}
             >
               <span className="caret" onClick={(e) => { e.stopPropagation(); expandConn(p.id); }}>
-                {open[p.id] ? "▾" : "▸"}
+                <AnimatedIcon name="chevron" size={12} className={open[p.id] ? "is-open" : ""} />
               </span>
               <span className={`dot ${connected[p.id] ? "on" : ""}`} />
               <span className="label">{p.name}</span>
               {p.production && <span className="badge">PROD</span>}
               <span className="node-actions">
-                {connected[p.id] && <button onClick={(e) => { e.stopPropagation(); props.onDisconnect(p.id); setOpen((o) => ({ ...o, [p.id]: false })); }} title="Desconectar">⏏</button>}
-                <button onClick={(e) => { e.stopPropagation(); props.onEdit(p); }} title="Editar">✎</button>
-                <button onClick={(e) => { e.stopPropagation(); props.onDelete(p); }} title="Excluir">🗑</button>
+                {connected[p.id] && <IconButton label="Desconectar" icon="logout" size={13} onClick={(e) => { e.stopPropagation(); props.onDisconnect(p.id); setOpen((o) => ({ ...o, [p.id]: false })); }} />}
+                <IconButton label="Editar" icon="edit" size={13} onClick={(e) => { e.stopPropagation(); props.onEdit(p); }} />
+                <IconButton label="Excluir" icon="trash" size={13} onClick={(e) => { e.stopPropagation(); props.onDelete(p); }} />
               </span>
             </div>
             {open[p.id] && connected[p.id] && (
@@ -82,8 +89,8 @@ export function Sidebar(props: Props) {
                   const sk = `${p.id}/${s}`;
                   return (
                     <li key={s}>
-                      <div className="node" onClick={() => expandSchema(p.id, s)}>
-                        <span className="caret">{open[sk] ? "▾" : "▸"}</span>
+                      <div className="node ai-hover" onClick={() => expandSchema(p.id, s)}>
+                        <span className="caret"><AnimatedIcon name="chevron" size={12} className={open[sk] ? "is-open" : ""} /></span>
                         <span className="label">◇ {s}</span>
                       </div>
                       {open[sk] && (
@@ -93,12 +100,12 @@ export function Sidebar(props: Props) {
                             return (
                               <li key={t.name}>
                                 <div
-                                  className="node"
+                                  className="node ai-hover"
                                   onClick={() => expandTable(p.id, s, t.name)}
                                   onDoubleClick={() => props.onOpenTable(p.id, s, t.name)}
                                   title="Duplo clique: abrir dados"
                                 >
-                                  <span className="caret">{open[tk] ? "▾" : "▸"}</span>
+                                  <span className="caret"><AnimatedIcon name="chevron" size={12} className={open[tk] ? "is-open" : ""} /></span>
                                   <span className="label">{kindIcon[t.kind] ?? "▦"} {t.name}</span>
                                 </div>
                                 {open[tk] && (
@@ -125,6 +132,7 @@ export function Sidebar(props: Props) {
         ))}
         {profiles.length === 0 && <li className="hint">Nenhuma conexão. Clique em ＋.</li>}
       </ul>
+      </div>
     </aside>
   );
 }

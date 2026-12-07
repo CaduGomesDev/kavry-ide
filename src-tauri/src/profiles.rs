@@ -20,6 +20,15 @@ pub struct Profile {
     /// Production connections block write statements from the UI.
     #[serde(default)]
     pub production: bool,
+    /// When false the password is not kept in the keychain.
+    #[serde(default = "yes")]
+    pub save_password: bool,
+    #[serde(default)]
+    pub remarks: String,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn profiles_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -69,7 +78,9 @@ pub fn save_profile(
     if profile.id.is_empty() {
         profile.id = uuid::Uuid::new_v4().to_string();
     }
-    if let Some(pw) = password {
+    if !profile.save_password {
+        let _ = entry(&profile.id)?.delete_credential();
+    } else if let Some(pw) = password {
         entry(&profile.id)?.set_password(&pw).map_err(|e| e.to_string())?;
     }
     let mut all = load(&app)?;

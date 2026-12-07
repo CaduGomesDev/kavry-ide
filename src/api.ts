@@ -8,6 +8,13 @@ export interface Profile {
   database: string;
   user: string;
   production: boolean;
+  savePassword: boolean;
+  remarks: string;
+}
+
+export interface TestResult {
+  version: string;
+  elapsedMs: number;
 }
 
 export interface TableInfo {
@@ -29,13 +36,74 @@ export interface QueryResult {
   elapsedMs: number;
 }
 
+export interface Settings {
+  appearance: {
+    theme: string; // see theme.ts
+    zoom: number;
+    motion: "on" | "system" | "off";
+    editorFontSize: number;
+    terminalFontSize: number;
+    fontFamily: string;
+  };
+  editor: {
+    maxRows: number;
+    queryTimeoutSecs: number;
+    confirmUnsafeWrites: boolean;
+  };
+  agents: {
+    claudeCommand: string;
+    codexCommand: string;
+    shell: string;
+    workingDir: string;
+  };
+  security: {
+    newConnectionsProduction: boolean;
+  };
+}
+
+export interface Account {
+  login: string;
+  name: string | null;
+  avatarUrl: string;
+  htmlUrl: string;
+  email: string | null;
+  createdAt: string | null;
+  publicRepos: number;
+}
+
+export interface McpInfo {
+  url: string;
+  configPath: string;
+  addCommand: string;
+  error: string | null;
+}
+
+export interface McpUiRequest {
+  reqId: string;
+  action: "openQuery" | "getEditor" | "confirm" | "setActive";
+  args: Record<string, unknown>;
+}
+
 export const api = {
+  mcpInfo: () => invoke<McpInfo>("mcp_info"),
+  mcpReply: (reqId: string, result?: unknown, error?: string) =>
+    invoke<void>("mcp_ui_reply", { reqId, result: result ?? null, error: error ?? null }),
+  mcpSetActive: (id: string | null) => invoke<void>("mcp_set_active", { id }),
+
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  githubAccount: () => invoke<Account | null>("github_account"),
+  githubLogout: () => invoke<void>("github_logout"),
+  machineName: () => invoke<string>("machine_name"),
+
   listProfiles: () => invoke<Profile[]>("list_profiles"),
   saveProfile: (profile: Profile, password?: string) =>
     invoke<Profile>("save_profile", { profile, password: password ?? null }),
   deleteProfile: (id: string) => invoke<void>("delete_profile", { id }),
 
-  connect: (id: string) => invoke<string>("connect", { id }),
+  connect: (id: string, password?: string) => invoke<string>("connect", { id, password: password ?? null }),
+  testConnection: (profile: Profile, password?: string) =>
+    invoke<TestResult>("test_connection", { profile, password: password ?? null }),
   disconnect: (id: string) => invoke<void>("disconnect", { id }),
   listSchemas: (id: string) => invoke<string[]>("list_schemas", { id }),
   listTables: (id: string, schema: string) =>
