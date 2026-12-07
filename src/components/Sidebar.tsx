@@ -54,10 +54,6 @@ export function Sidebar(props: Props) {
 
   return (
     <aside className="sidebar">
-      <div className="brand">
-        <img src="/kavry.svg" alt="" />
-        <span>kavry</span>
-      </div>
       <div className="sidebar-head">
         <span>Conexões</span>
         <IconButton label="Nova conexão" icon="plus" size={14} onClick={props.onNew} />

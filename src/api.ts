@@ -10,11 +10,29 @@ export interface Profile {
   production: boolean;
   savePassword: boolean;
   remarks: string;
+  ssh: SshConfig;
 }
+
+export interface SshConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+  user: string;
+  auth: "password" | "key";
+  keyPath: string;
+  saveSecret: boolean;
+  /** Pinned server key fingerprint; empty until first connect. */
+  hostKey: string;
+}
+
+export const defaultSsh: SshConfig = {
+  enabled: false, host: "", port: 22, user: "", auth: "password", keyPath: "", saveSecret: true, hostKey: "",
+};
 
 export interface TestResult {
   version: string;
   elapsedMs: number;
+  sshHostKey: string | null;
 }
 
 export interface TableInfo {
@@ -97,13 +115,14 @@ export const api = {
   machineName: () => invoke<string>("machine_name"),
 
   listProfiles: () => invoke<Profile[]>("list_profiles"),
-  saveProfile: (profile: Profile, password?: string) =>
-    invoke<Profile>("save_profile", { profile, password: password ?? null }),
+  saveProfile: (profile: Profile, password?: string, sshSecret?: string) =>
+    invoke<Profile>("save_profile", { profile, password: password ?? null, sshSecret: sshSecret ?? null }),
   deleteProfile: (id: string) => invoke<void>("delete_profile", { id }),
 
-  connect: (id: string, password?: string) => invoke<string>("connect", { id, password: password ?? null }),
-  testConnection: (profile: Profile, password?: string) =>
-    invoke<TestResult>("test_connection", { profile, password: password ?? null }),
+  connect: (id: string, password?: string, sshSecret?: string) =>
+    invoke<string>("connect", { id, password: password ?? null, sshSecret: sshSecret ?? null }),
+  testConnection: (profile: Profile, password?: string, sshSecret?: string) =>
+    invoke<TestResult>("test_connection", { profile, password: password ?? null, sshSecret: sshSecret ?? null }),
   disconnect: (id: string) => invoke<void>("disconnect", { id }),
   listSchemas: (id: string) => invoke<string[]>("list_schemas", { id }),
   listTables: (id: string, schema: string) =>

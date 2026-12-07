@@ -24,6 +24,7 @@ keyring = { version = "3", features = ["windows-native", "apple-native", "sync-s
 portable-pty = "0.9"
 uuid = { version = "1", features = ["v4"] }
 tiny_http = "0.12"
+russh = { version = "0.66.1", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
 
 [profile.release]
 codegen-units = 1

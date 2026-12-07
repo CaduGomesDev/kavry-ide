@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, Profile } from "../api";
+import { api, defaultSsh, Profile, SshConfig } from "../api";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 
@@ -13,9 +13,10 @@ const empty: Profile = {
   production: false,
   savePassword: true,
   remarks: "",
+  ssh: defaultSsh,
 };
 
-type Tab = "general" | "advanced" | "remarks";
+type Tab = "general" | "advanced" | "ssh" | "remarks";
 type TestState =
   | { kind: "idle" }
   | { kind: "testing" }
@@ -30,8 +31,11 @@ interface Props {
 }
 
 export function ConnectionDialog({ initial, defaultProduction = false, onClose, onSaved }: Props) {
-  const [p, setP] = useState<Profile>(initial ? { ...empty, ...initial } : { ...empty, production: defaultProduction });
+  const [p, setP] = useState<Profile>(
+    initial ? { ...empty, ...initial, ssh: { ...defaultSsh, ...initial.ssh } } : { ...empty, production: defaultProduction },
+  );
   const [password, setPassword] = useState("");
+  const [sshSecret, setSshSecret] = useState("");
   const [tab, setTab] = useState<Tab>("general");
   const [test, setTest] = useState<TestState>({ kind: "idle" });
   const [error, setError] = useState("");
@@ -50,13 +54,21 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  // Editing with an empty password field keeps (and tests with) the stored one.
+  const setSsh = <K extends keyof SshConfig>(k: K, v: SshConfig[K]) => {
+    setP((prev) => ({ ...prev, ssh: { ...prev.ssh, [k]: v } }));
+    if (test.kind !== "testing") setTest({ kind: "idle" });
+  };
+
+  // Editing with an empty field keeps (and tests with) the stored secret.
   const typedPassword = () => (editing && !password ? undefined : password);
+  const typedSshSecret = () => (editing && !sshSecret ? undefined : sshSecret);
 
   async function runTest() {
     setTest({ kind: "testing" });
     try {
-      const r = await api.testConnection(p, typedPassword());
+      const r = await api.testConnection(p, typedPassword(), typedSshSecret());
+      // Pin the SSH server key seen in the test (trust on first use).
+      if (r.sshHostKey && !p.ssh.hostKey) setP((prev) => ({ ...prev, ssh: { ...prev.ssh, hostKey: r.sshHostKey! } }));
       setTest({ kind: "ok", version: r.version.split(",")[0], ms: r.elapsedMs });
     } catch (e) {
       setTest({ kind: "fail", error: String(e) });
@@ -68,6 +80,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
       const saved = await api.saveProfile(
         { ...p, name: p.name.trim() || `${p.user}@${p.host}/${p.database}` },
         typedPassword(),
+        typedSshSecret(),
       );
       onSaved(saved);
     } catch (e) {
@@ -106,7 +119,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
         </header>
 
         <nav className="cd-tabs" role="tablist">
-          {([["general", "Geral"], ["advanced", "Avançado"], ["remarks", "Observações"]] as const).map(([id, label]) => (
+          {([["general", "Geral"], ["advanced", "Avançado"], ["ssh", p.ssh.enabled ? "SSH ●" : "SSH"], ["remarks", "Observações"]] as const).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
               {label}
             </button>
@@ -120,6 +133,15 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               <span>Kavry</span>
             </div>
             <div className="cd-link"><i /></div>
+            {p.ssh.enabled && (
+              <>
+                <div className="cd-node cd-ssh">
+                  <span className="cd-ssh-badge">SSH</span>
+                  <span>{p.ssh.host || "servidor"}</span>
+                </div>
+                <div className="cd-link"><i /></div>
+              </>
+            )}
             <div className="cd-node">
               <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" />
@@ -171,6 +193,71 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               <p className="muted cd-hint">
                 Em produção o Kavry bloqueia INSERT, UPDATE, DELETE e DDL vindos do editor e marca a conexão em vermelho.
               </p>
+            </div>
+          )}
+
+          {tab === "ssh" && (
+            <div className="cd-form">
+              <span />
+              <label className="cd-check">
+                <input type="checkbox" checked={p.ssh.enabled} onChange={(e) => setSsh("enabled", e.target.checked)} />
+                Usar túnel SSH
+              </label>
+              <fieldset className="cd-fieldset" disabled={!p.ssh.enabled}>
+                <label htmlFor="ssh-host">Host:</label>
+                <input id="ssh-host" value={p.ssh.host} placeholder="servidor.exemplo.com"
+                  onChange={(e) => setSsh("host", e.target.value)} />
+
+                <label htmlFor="ssh-port">Porta:</label>
+                <input id="ssh-port" className="cd-port" inputMode="numeric" value={p.ssh.port}
+                  onChange={(e) => setSsh("port", Number(e.target.value.replace(/\D/g, "")) || 0)} />
+
+                <label htmlFor="ssh-user">Usuário:</label>
+                <input id="ssh-user" className="cd-half" value={p.ssh.user} onChange={(e) => setSsh("user", e.target.value)} />
+
+                <label>Autenticação:</label>
+                <div className="segmented">
+                  <button type="button" className={p.ssh.auth === "password" ? "active" : ""} onClick={() => setSsh("auth", "password")}>Senha</button>
+                  <button type="button" className={p.ssh.auth === "key" ? "active" : ""} onClick={() => setSsh("auth", "key")}>Chave pública</button>
+                </div>
+
+                {p.ssh.auth === "key" && (
+                  <>
+                    <label htmlFor="ssh-key">Chave privada:</label>
+                    <input id="ssh-key" value={p.ssh.keyPath} placeholder="C:\Users\voce\.ssh\id_ed25519"
+                      onChange={(e) => setSsh("keyPath", e.target.value)} />
+                  </>
+                )}
+
+                <label htmlFor="ssh-secret">{p.ssh.auth === "key" ? "Senha da chave:" : "Senha:"}</label>
+                <input id="ssh-secret" className="cd-half" type="password" value={sshSecret}
+                  onChange={(e) => { setSshSecret(e.target.value); setTest({ kind: "idle" }); }}
+                  placeholder={editing && p.ssh.saveSecret ? "••••••  (mantida)" : p.ssh.auth === "key" ? "se a chave tiver senha" : ""} />
+
+                <span />
+                <label className="cd-check">
+                  <input type="checkbox" checked={p.ssh.saveSecret} onChange={(e) => setSsh("saveSecret", e.target.checked)} />
+                  Salvar senha
+                </label>
+
+                <label>Chave do servidor:</label>
+                <div className="cd-hostkey">
+                  {p.ssh.hostKey ? (
+                    <>
+                      <code title={p.ssh.hostKey}>{p.ssh.hostKey}</code>
+                      <button type="button" onClick={() => setSsh("hostKey", "")}>Esquecer</button>
+                    </>
+                  ) : (
+                    <span className="muted">fixada no primeiro teste ou conexão</span>
+                  )}
+                </div>
+
+                <span />
+                <p className="muted cd-hint">
+                  O Host/Porta da aba Geral são vistos <strong>a partir do servidor SSH</strong> — normalmente
+                  <code> localhost</code> e <code>5432</code>.
+                </p>
+              </fieldset>
             </div>
           )}
 

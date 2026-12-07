@@ -25,6 +25,8 @@ pub struct Profile {
     pub save_password: bool,
     #[serde(default)]
     pub remarks: String,
+    #[serde(default)]
+    pub ssh: crate::ssh::SshConfig,
 }
 
 fn yes() -> bool {
@@ -55,6 +57,23 @@ fn entry(id: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYRING_SERVICE, id).map_err(|e| e.to_string())
 }
 
+/// SSH password or private-key passphrase, stored apart from the DB password.
+pub fn ssh_secret(id: &str) -> Result<String, String> {
+    password(&format!("{id}#ssh"))
+}
+
+/// Saves the SSH server fingerprint seen on first connect (trust on first use).
+pub fn pin_host_key(app: &AppHandle, id: &str, fingerprint: &str) -> Result<(), String> {
+    let mut all = load(app)?;
+    if let Some(p) = all.iter_mut().find(|p| p.id == id) {
+        if p.ssh.host_key.is_empty() {
+            p.ssh.host_key = fingerprint.to_string();
+            store(app, &all)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn password(id: &str) -> Result<String, String> {
     match entry(id)?.get_password() {
         Ok(p) => Ok(p),
@@ -74,6 +93,7 @@ pub fn save_profile(
     app: AppHandle,
     mut profile: Profile,
     password: Option<String>,
+    ssh_secret: Option<String>,
 ) -> Result<Profile, String> {
     if profile.id.is_empty() {
         profile.id = uuid::Uuid::new_v4().to_string();
@@ -82,6 +102,12 @@ pub fn save_profile(
         let _ = entry(&profile.id)?.delete_credential();
     } else if let Some(pw) = password {
         entry(&profile.id)?.set_password(&pw).map_err(|e| e.to_string())?;
+    }
+    let ssh_entry = entry(&format!("{}#ssh", profile.id))?;
+    if !profile.ssh.enabled || !profile.ssh.save_secret {
+        let _ = ssh_entry.delete_credential();
+    } else if let Some(s) = ssh_secret {
+        ssh_entry.set_password(&s).map_err(|e| e.to_string())?;
     }
     let mut all = load(&app)?;
     match all.iter_mut().find(|p| p.id == profile.id) {
@@ -98,5 +124,6 @@ pub fn delete_profile(app: AppHandle, id: String) -> Result<(), String> {
     all.retain(|p| p.id != id);
     store(&app, &all)?;
     let _ = entry(&id)?.delete_credential();
+    let _ = entry(&format!("{id}#ssh"))?.delete_credential();
     Ok(())
 }

@@ -17,7 +17,10 @@ import { AccountButton } from "./components/AccountButton";
 import { SettingsModal } from "./components/SettingsModal";
 import { AnimatedIcon } from "./components/AnimatedIcon";
 import { IconButton } from "./components/IconButton";
-import { useResolvedTheme } from "./theme";
+import { themeChoice, ThemeChoice, useResolvedTheme } from "./theme";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { TitleBar } from "./components/TitleBar";
+import { Command, CommandPalette, ShortcutsModal } from "./components/CommandPalette";
 import { onOpenTerminal } from "./terminalBus";
 import { Workbench, WorkbenchContext } from "./workbench/context";
 import { QueryPanel, QueryParams } from "./workbench/QueryPanel";
@@ -53,6 +56,8 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem("kavry.sidebar")) || 280);
   const dock = useRef<DockviewApi | null>(null);
   const [mcp, setMcp] = useState<McpInfo | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [agentConfirm, setAgentConfirm] = useState<{ reqId: string; request: AgentConfirmRequest } | null>(null);
 
   const reload = () => api.listProfiles().then(setProfiles).catch((e) => setError(String(e)));
@@ -71,16 +76,18 @@ export default function App() {
   const motion = settings?.appearance.motion ?? "on";
   useEffect(() => { document.documentElement.dataset.motion = motion; }, [motion]);
 
-  // Interface zoom (WebView2 / WebKit support CSS zoom).
+  // Interface zoom: the WebView's own zoom (CSS zoom breaks the size
+  // measurements of xterm and the dock layout).
   const zoom = settings?.appearance.zoom ?? 100;
   useEffect(() => {
-    (document.documentElement.style as CSSStyleDeclaration & { zoom: string }).zoom = `${zoom}%`;
+    getCurrentWebview().setZoom(zoom / 100).catch(() => {});
   }, [zoom]);
 
   // Ctrl+, opens Preferences.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); setShowSettings((v) => !v); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -96,9 +103,16 @@ export default function App() {
       if (typed === null) return false;
       password = typed;
     }
-    setStatus("Conectando…");
+    let sshSecret: string | undefined;
+    if (profile?.ssh?.enabled && !profile.ssh.saveSecret) {
+      const what = profile.ssh.auth === "key" ? "Senha da chave SSH" : `Senha SSH de ${profile.ssh.user}@${profile.ssh.host}`;
+      const typed = window.prompt(`${what}:`);
+      if (typed === null) return false;
+      sshSecret = typed;
+    }
+    setStatus(profile?.ssh?.enabled ? "Abrindo túnel SSH…" : "Conectando…");
     try {
-      const version = await api.connect(id, password);
+      const version = await api.connect(id, password, sshSecret);
       setConnected((c) => ({ ...c, [id]: true }));
       setStatus(version.split(",")[0]);
       setError("");
@@ -261,8 +275,49 @@ export default function App() {
   if (!settings || !workbench) return <AppSkeleton />;
   const { agents } = settings;
 
+  const launchClaude = () =>
+    openTerminal("Claude Code", agents.claudeCommand || "claude", mcp?.configPath ? ["--mcp-config", mcp.configPath] : []);
+
+  function setTheme(t: ThemeChoice) {
+    const next = { ...settings!, appearance: { ...settings!.appearance, theme: t } };
+    setSettings(next);
+    api.saveSettings(next).catch((e) => setError(String(e)));
+  }
+
+  const commands: Command[] = [
+    { id: "q", group: "Ação", label: "Nova consulta", run: () => openQuery() },
+    { id: "cc", group: "Agente", label: "Abrir Claude Code", run: launchClaude },
+    { id: "cx", group: "Agente", label: "Abrir Codex", run: () => openTerminal("Codex", agents.codexCommand || "codex") },
+    { id: "gh", group: "Agente", label: "Abrir terminal GitHub (gh)", run: () => openTerminal("GitHub", agents.shell) },
+    { id: "sh", group: "Agente", label: "Abrir shell", run: () => openTerminal("Shell", agents.shell) },
+    { id: "nc", group: "Ação", label: "Nova conexão", run: () => setDialog({}) },
+    { id: "pr", group: "Ação", label: "Preferências", hint: "Ctrl+,", run: () => setShowSettings(true) },
+    { id: "kb", group: "Ajuda", label: "Atalhos de teclado", run: () => setShortcuts(true) },
+    ...(["system", "ocre", "siena", "umbra"] as ThemeChoice[]).map((t) => ({
+      id: `t-${t}`, group: "Tema", label: `Tema ${t[0].toUpperCase()}${t.slice(1)}`, run: () => setTheme(t),
+    })),
+    ...profiles.map((p) => ({
+      id: `c-${p.id}`, group: "Conexão", label: p.name, hint: connected[p.id] ? "aberta" : "conectar",
+      run: () => { connect(p.id); },
+    })),
+  ];
+  const busy = status.endsWith("…");
+
   return (
     <WorkbenchContext.Provider value={workbench}>
+     <div className="shell">
+      <TitleBar
+        busy={busy}
+        busyLabel={status}
+        theme={themeChoice(settings.appearance.theme)}
+        light={theme.light}
+        onTheme={setTheme}
+        onSearch={() => setPalette(true)}
+        onShortcuts={() => setShortcuts(true)}
+        account={<AccountButton connectionCount={profiles.length} onSettings={() => setShowSettings(true)} />}
+      >
+        <button className="ai-hover" onClick={() => openQuery()}><AnimatedIcon name="plus" size={14} />Consulta</button>
+      </TitleBar>
       <div className="app" style={{ gridTemplateColumns: `${sidebarWidth}px 4px 1fr` }}>
         <Sidebar
           profiles={profiles}
@@ -279,21 +334,6 @@ export default function App() {
         <div className="vsplit" onMouseDown={resizeSidebar} />
 
         <main className="main">
-          <div className="topbar">
-            <button className="ai-hover" onClick={() => openQuery()}><AnimatedIcon name="plus" size={14} />Consulta</button>
-            <span className="sep" />
-            <button
-              onClick={() => openTerminal("Claude Code", agents.claudeCommand || "claude", mcp?.configPath ? ["--mcp-config", mcp.configPath] : [])}
-              title={mcp?.configPath ? "Abre já conectado ao MCP do Kavry" : undefined}
-            >Claude Code</button>
-            <button onClick={() => openTerminal("Codex", agents.codexCommand || "codex")}>Codex</button>
-            <button onClick={() => openTerminal("GitHub", agents.shell)} title="shell para usar gh ...">GitHub</button>
-            <button onClick={() => openTerminal("Shell", agents.shell)}>Shell</button>
-            <span className="spacer" />
-            <span className="muted">Arraste as abas para dividir a tela</span>
-            <span className="sep" />
-            <AccountButton connectionCount={profiles.length} onSettings={() => setShowSettings(true)} />
-          </div>
           {error && <div className="error">{error}<IconButton className="close" label="Fechar erro" icon="x" size={14} onClick={() => setError("")} /></div>}
 
           <div className="dock">
@@ -326,6 +366,8 @@ export default function App() {
             onAnswer={(approved) => { api.mcpReply(agentConfirm.reqId, { approved }); setAgentConfirm(null); }}
           />
         )}
+        {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+        {shortcuts && <ShortcutsModal onClose={() => setShortcuts(false)} />}
         {showSettings && (
           <SettingsModal
             settings={settings}
@@ -334,9 +376,16 @@ export default function App() {
             onChange={setSettings}
             onProfilesChanged={reload}
             mcp={mcp}
+            launchers={[
+              { label: "Claude Code", title: "Abre já conectado ao MCP do Kavry", run: launchClaude },
+              { label: "Codex", run: () => openTerminal("Codex", agents.codexCommand || "codex") },
+              { label: "GitHub", title: "Shell para usar gh", run: () => openTerminal("GitHub", agents.shell) },
+              { label: "Shell", run: () => openTerminal("Shell", agents.shell) },
+            ]}
           />
         )}
       </div>
+     </div>
     </WorkbenchContext.Provider>
   );
 }

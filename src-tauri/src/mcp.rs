@@ -300,7 +300,7 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, 
             }
             let max = args.get("max_rows").and_then(Value::as_u64).map(|n| n as usize).unwrap_or(DEFAULT_ROWS);
             let c = db::ensure_client(app, &p.id).await?;
-            Ok(format_results(&db::execute(app, &c, &p.id, sql, max.clamp(1, 5000)).await?))
+            Ok(format_results(&db::execute(app, &c, &p.id, sql, max.clamp(1, 5000), true).await?))
         }
         "execute_sql" => {
             let p = resolve(app, args)?;
@@ -317,7 +317,7 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, 
                 return Err("O usuário recusou a execução.".into());
             }
             let c = db::ensure_client(app, &p.id).await?;
-            Ok(format_results(&db::execute(app, &c, &p.id, sql, DEFAULT_ROWS).await?))
+            Ok(format_results(&db::execute(app, &c, &p.id, sql, DEFAULT_ROWS, false).await?))
         }
         "open_query_tab" => {
             let sql = arg(args, "sql").ok_or("Informe `sql`.")?;

@@ -31,6 +31,8 @@ interface Props {
   onChange: (s: Settings) => void;
   onProfilesChanged: () => void;
   mcp: McpInfo | null;
+  /** Agents and terminals that can be opened from here. */
+  launchers?: { label: string; title?: string; run: () => void }[];
 }
 
 interface Row {
@@ -42,7 +44,7 @@ interface Row {
   wide?: boolean; // control goes under the text instead of beside it
 }
 
-export function SettingsModal({ settings, profiles, onClose, onChange, onProfilesChanged, mcp }: Props) {
+export function SettingsModal({ settings, profiles, onClose, onChange, onProfilesChanged, mcp, launchers = [] }: Props) {
   const [s, setS] = useState<Settings>(settings);
   const [section, setSection] = useState<SectionId>("appearance");
   const [query, setQuery] = useState("");
@@ -178,6 +180,19 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
       control: <Toggle on={s.editor.confirmUnsafeWrites} onChange={(v) => set("editor", "confirmUnsafeWrites", v)} />,
     },
     {
+      section: "ai", title: "Abrir agente ou terminal", wide: true, keywords: "claude code codex github gh shell abrir iniciar",
+      desc: "Abre numa nova aba do painel. Também pelo Ctrl+K.",
+      control: (
+        <div className="launchers">
+          {launchers.map((l) => (
+            <button key={l.label} className="ai-hover" title={l.title} onClick={() => { onClose(); l.run(); }}>
+              <AnimatedIcon name="terminal" size={15} />{l.label}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
       section: "ai", title: "Servidor MCP do Kavry", wide: true, keywords: "mcp claude code ferramentas agente controle ide",
       desc: "O Claude Code aberto pelo Kavry já vem conectado: ele vê suas conexões e o schema, roda consultas de leitura, abre abas e lê o editor. Comandos que alteram dados pedem sua aprovação.",
       control: mcp?.error ? (
@@ -267,6 +282,7 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
 
         <div className="prefs-main">
           <nav className="prefs-nav">
+            <div className="prefs-logo"><img src="/kavry.svg" alt="" /><span>Kavry</span></div>
             {SECTIONS.map((x) => (
               <button
                 key={x.id}

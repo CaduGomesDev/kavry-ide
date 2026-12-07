@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Kavry",
+        "decorations": false,
         "width": 1400,
         "height": 900
       }

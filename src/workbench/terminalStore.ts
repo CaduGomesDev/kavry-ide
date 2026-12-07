@@ -31,13 +31,34 @@ interface Session {
 const sessions = new Map<string, Session>();
 
 function create(key: string, o: TermOptions): Session {
-  const term = new XTerm({ fontFamily: o.fontFamily, fontSize: o.fontSize, cursorBlink: true, theme: o.light ? LIGHT : DARK });
+  const term = new XTerm({ fontFamily: o.fontFamily, fontSize: o.fontSize, cursorBlink: true,
+    // Keep history, and tell xterm the output comes from Windows ConPTY so
+    // its repaints do not wipe what scrolled off the screen.
+    scrollback: 10000,
+    windowsPty: navigator.userAgent.includes("Windows") ? { backend: "conpty", buildNumber: 19045 } : undefined,
+    theme: o.light ? LIGHT : DARK });
   const fit = new FitAddon();
   term.loadAddon(fit);
   const s: Session = { term, fit, ptyId: null, unlisten: [], opened: false, disposed: false };
   sessions.set(key, s);
 
   term.onData((d) => s.ptyId && api.ptyWrite(s.ptyId, d));
+
+  // Full-screen apps (Claude Code, Codex) draw on the alternate screen and do
+  // their own scrolling. On Windows, ConPTY does not deliver mouse wheel
+  // events to them, so the wheel did nothing: send Page Up / Page Down.
+  let wheel = 0;
+  term.attachCustomWheelEventHandler((e) => {
+    const fullScreen = term.buffer.active.type === "alternate" || term.modes.mouseTrackingMode !== "none";
+    if (!fullScreen || !s.ptyId) return true;
+    wheel += e.deltaY;
+    while (Math.abs(wheel) >= 100) {
+      api.ptyWrite(s.ptyId, wheel < 0 ? "[5~" : "[6~");
+      wheel -= Math.sign(wheel) * 100;
+    }
+    e.preventDefault();
+    return false;
+  });
   term.onResize(({ cols, rows }) => s.ptyId && api.ptyResize(s.ptyId, cols, rows));
 
   (async () => {
@@ -65,15 +86,30 @@ export function attachTerminal(key: string, host: HTMLElement, o: TermOptions) {
   } else if (s.term.element && s.term.element.parentElement !== host) {
     host.appendChild(s.term.element);
   }
-  requestAnimationFrame(() => fitTerminal(key));
+  fitTerminal(key);
   return s.term;
 }
 
+const pending = new Set<string>();
+
+/** Fits the terminal to its panel (coalesced to one call per frame). */
 export function fitTerminal(key: string) {
-  const s = sessions.get(key);
-  if (!s?.term.element?.isConnected) return;
-  try { s.fit.fit(); } catch { /* not visible */ }
+  if (pending.has(key)) return;
+  pending.add(key);
+  requestAnimationFrame(() => {
+    pending.delete(key);
+    const s = sessions.get(key);
+    const host = s?.term.element?.parentElement;
+    if (!s || !host?.isConnected || host.clientWidth === 0 || host.clientHeight === 0) return;
+    try { s.fit.fit(); } catch { /* not visible */ }
+  });
 }
+
+function fitAll() { sessions.forEach((_, k) => fitTerminal(k)); }
+// Fonts loading late, window resize and interface zoom change cell metrics.
+window.addEventListener("resize", fitAll);
+document.fonts?.ready.then(fitAll);
+document.fonts?.addEventListener?.("loadingdone", fitAll);
 
 export function updateTerminal(key: string, o: Pick<TermOptions, "fontFamily" | "fontSize" | "light">) {
   const s = sessions.get(key);

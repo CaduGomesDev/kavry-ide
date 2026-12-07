@@ -4,7 +4,8 @@
 
 export type IconName =
   | "plus" | "settings" | "trash" | "logout" | "edit" | "play"
-  | "x" | "github" | "chevron" | "terminal" | "user" | "monitor" | "check" | "search" | "download" | "upload" | "refresh" | "copy" | "star";
+  | "x" | "github" | "chevron" | "terminal" | "user" | "monitor" | "check" | "search" | "download" | "upload" | "refresh" | "copy" | "star"
+  | "moon" | "sun" | "keyboard" | "activity" | "chevron-down" | "minimize" | "maximize" | "restore";
 
 interface Props {
   name: IconName;
@@ -130,6 +131,47 @@ export function AnimatedIcon({ name, size = 16, className = "" }: Props) {
       return (
         <svg {...common} className={`ai-star ${className}`}>
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+      );
+    case "moon": // tema: a lua balança
+      return (
+        <svg {...common} className={`ai-moon ${className}`}>
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      );
+    case "sun":
+      return (
+        <svg {...common} className={`ai-moon ${className}`}>
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+        </svg>
+      );
+    case "keyboard": // atalhos: teclas pressionam
+      return (
+        <svg {...common} className={`ai-keyboard ${className}`}>
+          <path d="M10 8h.01" /><path d="M12 12h.01" /><path d="M14 8h.01" /><path d="M16 12h.01" /><path d="M18 8h.01" />
+          <path d="M6 8h.01" /><path d="M7 16h10" /><path d="M8 12h.01" /><rect width="20" height="16" x="2" y="4" rx="2" />
+        </svg>
+      );
+    case "activity": // atividade: gira enquanto algo roda
+      return (
+        <svg {...common} className={`ai-activity ${className}`}>
+          <path d="M12 2v4" /><path d="m16.2 7.8 2.9-2.9" /><path d="M18 12h4" /><path d="m16.2 16.2 2.9 2.9" />
+          <path d="M12 18v4" /><path d="m4.9 19.1 2.9-2.9" /><path d="M2 12h4" /><path d="m4.9 4.9 2.9 2.9" />
+        </svg>
+      );
+    case "chevron-down":
+      return (
+        <svg {...common} className={`ai-chev-down ${className}`}><path d="m6 9 6 6 6-6" /></svg>
+      );
+    case "minimize":
+      return <svg {...common} className={className}><path d="M5 12h14" /></svg>;
+    case "maximize":
+      return <svg {...common} className={className}><rect width="14" height="14" x="5" y="5" rx="1" /></svg>;
+    case "restore":
+      return (
+        <svg {...common} className={className}>
+          <rect width="11" height="11" x="5" y="8" rx="1" /><path d="M9 8V6a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1" />
         </svg>
       );
     case "monitor": // decorativo (máquina)
