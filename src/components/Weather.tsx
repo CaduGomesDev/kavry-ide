@@ -8,19 +8,63 @@ interface Now { temp: number; code: number; day: boolean; city: string }
 const CACHE = "kavry.weather.loc";
 const REFRESH_MS = 15 * 60 * 1000;
 
-async function location(): Promise<{ lat: number; lon: number; city: string }> {
+type Loc = { lat: number; lon: number; city: string };
+
+/** Asks the OS/webview for permission to use the device location. */
+function gpsLocation(): Promise<Loc> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error("sem geolocalização"));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, city: "" }),
+      reject,
+      { timeout: 10000, maximumAge: 60 * 60 * 1000 },
+    );
+  });
+}
+
+/** Approximate location from the IP, trying several free providers. */
+async function ipLocation(): Promise<Loc> {
+  const providers: Array<() => Promise<Loc>> = [
+    async () => {
+      const j = await (await fetch("https://get.geojs.io/v1/ip/geo.json")).json();
+      return { lat: +j.latitude, lon: +j.longitude, city: j.city ?? "" };
+    },
+    async () => {
+      const j = await (await fetch("https://ipapi.co/json/")).json();
+      return { lat: j.latitude, lon: j.longitude, city: j.city ?? "" };
+    },
+    async () => {
+      const j = await (await fetch("https://ipwho.is/?fields=success,latitude,longitude,city")).json();
+      if (!j.success) throw new Error("ipwho.is");
+      return { lat: j.latitude, lon: j.longitude, city: j.city ?? "" };
+    },
+  ];
+  for (const p of providers) {
+    try {
+      const loc = await p();
+      if (Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) return loc;
+    } catch { /* next */ }
+  }
+  throw new Error("sem localização");
+}
+
+async function location(askPermission = false): Promise<Loc> {
   const saved = localStorage.getItem(CACHE);
-  if (saved) return JSON.parse(saved);
-  const r = await fetch("https://ipwho.is/?fields=success,latitude,longitude,city");
-  const j = await r.json();
-  if (!j.success) throw new Error("sem localização");
-  const loc = { lat: j.latitude, lon: j.longitude, city: j.city ?? "" };
+  if (saved && !askPermission) return JSON.parse(saved);
+  let loc: Loc;
+  try {
+    loc = await gpsLocation();
+    // GPS gives no city name; borrow it from the IP lookup when possible.
+    try { loc.city = (await ipLocation()).city; } catch { /* sem cidade */ }
+  } catch {
+    loc = await ipLocation();
+  }
   localStorage.setItem(CACHE, JSON.stringify(loc));
   return loc;
 }
 
-async function fetchNow(): Promise<Now> {
-  const { lat, lon, city } = await location();
+async function fetchNow(askPermission = false): Promise<Now> {
+  const { lat, lon, city } = await location(askPermission);
   const r = await fetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`,
   );
@@ -56,8 +100,23 @@ export function Weather() {
     return () => { alive = false; window.clearInterval(t); };
   }, []);
 
+  const allow = () => {
+    setError(false);
+    fetchNow(true)
+      .then((n) => { setNow(n); setError(false); })
+      .catch(() => setError(true));
+  };
+
   if (!now) {
-    return <span className="tb-weather muted" title={error ? "Clima indisponível" : "Carregando clima…"}>{error ? "—" : "…"}</span>;
+    if (error) {
+      return (
+        <button type="button" className="tb-weather muted" style={{ cursor: "pointer", background: "none", border: 0 }}
+          onClick={allow} title="Clima indisponível — clique para permitir o acesso à localização">
+          📍 Permitir clima
+        </button>
+      );
+    }
+    return <span className="tb-weather muted" title="Carregando clima…">…</span>;
   }
   const [icon, label] = describe(now.code, now.day);
   return (

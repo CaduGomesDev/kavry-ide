@@ -1,0 +1,19 @@
+# Kavry IDE
+
+> Kavry is a free Windows desktop IDE for databases (PostgreSQL, MySQL, SQL Server) with Claude Code integrated. Queries, data editing, schema/structure editing and an ER diagram in one app. Site in Brazilian Portuguese.
+
+- Download (Windows installer): https://ide.kavry.com.br/kavry-setup.exe
+- Data stays on the user's machine: the app connects directly to the database; saved passwords go to the OS credential vault; no telemetry.
+- AI: Claude Code runs with the user's own Anthropic account and can read the connected schema to write and explain SQL. The user reviews SQL before running it.
+- Login: GitHub (via GitHub CLI) or Google.
+- Auto-update: signed updates checked at ide.kavry.com.br.
+
+## Pages
+
+- [Home](https://ide.kavry.com.br/): product overview and download
+- [Termos de uso](https://ide.kavry.com.br/termos.html): terms of use
+- [Política de privacidade](https://ide.kavry.com.br/privacidade.html): privacy policy (LGPD)
+
+## Optional
+
+- [GitHub organization](https://github.com/Kavry-Tools)

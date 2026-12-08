@@ -48,7 +48,7 @@ export function TitleBar({ theme, light, onTheme, onSearch, onShortcuts, account
     }}>
       <div className="tb-brand" data-tauri-drag-region>
         <img src="/kavry.svg" alt="" />
-        <span data-tauri-drag-region>Kavry</span>
+        <span data-tauri-drag-region>kavry</span>
       </div>
 
       <span className="tb-drag" data-tauri-drag-region />

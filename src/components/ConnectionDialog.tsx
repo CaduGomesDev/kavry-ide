@@ -142,7 +142,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
           <div className={`cd-diagram ${status}`} aria-live="polite">
             <div className="cd-node">
               <img src="/kavry.svg" alt="" />
-              <span>Kavry</span>
+              <span>kavry</span>
             </div>
             <div className="cd-link"><i /></div>
             {p.ssh.enabled && (

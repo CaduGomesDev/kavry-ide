@@ -304,7 +304,7 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
 
         <div className="prefs-main">
           <nav className="prefs-nav">
-            <div className="prefs-logo"><img src="/kavry.svg" alt="" /><span>Kavry</span></div>
+            <div className="prefs-logo"><img src="/kavry.svg" alt="" /><span>kavry</span></div>
             {SECTIONS.map((x) => (
               <button
                 key={x.id}

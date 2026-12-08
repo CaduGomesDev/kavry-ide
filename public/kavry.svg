@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="230" fill="#F26B1D"/>
-  <!-- database stack (stem of the K) -->
-  <g fill="#FFF7F0">
-    <rect x="250" y="300" width="200" height="430"/>
-    <ellipse cx="350" cy="300" rx="100" ry="42"/>
-    <ellipse cx="350" cy="730" rx="100" ry="42"/>
-  </g>
-  <g fill="none" stroke="#F26B1D" stroke-width="24" stroke-linecap="round">
-    <path d="M250 300 Q350 350 450 300"/>
-    <path d="M250 445 Q350 495 450 445"/>
-    <path d="M250 590 Q350 640 450 590"/>
-  </g>
-  <!-- arms of the K -->
-  <polygon fill="#FFF7F0" points="450,505 650,290 830,290 625,515 840,740 655,740 450,545"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><g transform="translate(0 0) scale(1.0)"><path d="M50 6 L88 18 V48 C88 72 72 88 50 96 C28 88 12 72 12 48 V18 Z" fill="#9F1239"/><path d="M70 0V-700H196V-313H214L378 -496H542L313 -256L550 0H388L214 -197H196V0Z" transform="translate(27.86 75) scale(0.0714)" fill="#FFFFFF"/></g></svg>

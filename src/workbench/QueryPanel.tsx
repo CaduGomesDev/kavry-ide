@@ -226,27 +226,27 @@ const defineThemes: BeforeMount = (monaco) => {
   monaco.editor.defineTheme("kavry", {
     base: "vs-dark",
     inherit: true,
-    rules: [{ token: "keyword", foreground: "F26B1D", fontStyle: "bold" }],
+    rules: [{ token: "keyword", foreground: "FB7185", fontStyle: "bold" }],
     colors: {
       "editor.background": "#00000000",
-      "editor.foreground": "#FFF7F0",
-      "editor.lineHighlightBackground": "#F26B1D12",
-      "editorCursor.foreground": "#F26B1D",
-      "editor.selectionBackground": "#F26B1D44",
-      "editorLineNumber.foreground": "#5E4E42",
+      "editor.foreground": "#F4F4F5",
+      "editor.lineHighlightBackground": "#9F123912",
+      "editorCursor.foreground": "#9F1239",
+      "editor.selectionBackground": "#9F123944",
+      "editorLineNumber.foreground": "#52525B",
     },
   });
   monaco.editor.defineTheme("kavry-light", {
     base: "vs",
     inherit: true,
-    rules: [{ token: "keyword", foreground: "D2560F", fontStyle: "bold" }],
+    rules: [{ token: "keyword", foreground: "9F1239", fontStyle: "bold" }],
     colors: {
       "editor.background": "#00000000",
-      "editor.foreground": "#17110C",
-      "editor.lineHighlightBackground": "#F26B1D14",
-      "editorCursor.foreground": "#F26B1D",
-      "editor.selectionBackground": "#F26B1D33",
-      "editorLineNumber.foreground": "#B8A595",
+      "editor.foreground": "#18181B",
+      "editor.lineHighlightBackground": "#9F123914",
+      "editorCursor.foreground": "#9F1239",
+      "editor.selectionBackground": "#9F123933",
+      "editorLineNumber.foreground": "#A1A1AA",
     },
   });
 };

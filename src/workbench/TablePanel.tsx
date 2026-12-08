@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IDockviewPanelProps } from "dockview-react";
 import { api, isProductionReadOnly, ColumnInfo, TableInfo } from "../api";
@@ -26,12 +26,9 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
   const conn = params.conn;
   const productionReadOnly = isProductionReadOnly(wb.profiles.find((p) => p.id === conn));
 
-  const [schema, setSchema] = useState(params.schema);
-  const [table, setTable] = useState(params.table);
-  const [schemas, setSchemas] = useState<string[]>([]);
+  const schema = params.schema;
+  const table = params.table;
   const [tables, setTables] = useState<TableInfo[]>([]);
-  const [tableQuery, setTableQuery] = useState("");
-  const [listOpen, setListOpen] = useState(true);
 
   const [cols, setCols] = useState<ColumnInfo[]>([]);
   const [rows, setRows] = useState<Value[][]>([]);
@@ -73,14 +70,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     setChanges(new Map()); setInserts([]); setDeletes(new Set()); setSelected(new Set()); setEditing(null);
   };
 
-  // Schemas and tables for the side list.
-  useEffect(() => {
-    (async () => {
-      if (!(await wb.ensureConnected())) return;
-      api.listSchemas(conn).then(setSchemas).catch(() => {});
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conn]);
+  // Tables of the schema, to know whether this one is a view.
   useEffect(() => {
     let current = true;
     const refresh = () => {
@@ -118,11 +108,6 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
 
   function confirmDiscard() {
     return dirty === 0 || confirm(`Descartar ${dirty} alteração(ões) não salvas?`);
-  }
-
-  function openTable(name: string) {
-    if (name === table || !confirmDiscard()) return;
-    setTable(name); setPage(0); setSort(null); setFilter(""); setFilterText(""); setTotal(null);
   }
 
   // ---- edits ------------------------------------------------------------
@@ -197,10 +182,6 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     setSort((s) => (s?.column !== name ? { column: name, desc: false } : s.desc ? null : { column: name, desc: true }));
   }
 
-  const shownTables = useMemo(
-    () => tables.filter((t) => t.name.toLowerCase().includes(tableQuery.toLowerCase())),
-    [tables, tableQuery],
-  );
   const pages = total === null ? null : Math.max(1, Math.ceil(total / PAGE));
   const focused = focus ? valueAt(focus.row, focus.col, focus.isNew) : undefined;
   const focusedCol = focus ? cols[focus.col] : undefined;
@@ -236,26 +217,6 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
 
   return (
     <div className="te">
-      {listOpen && (
-        <aside className="te-side">
-          <select value={schema} onChange={(e) => { if (confirmDiscard()) { setSchema(e.target.value); setTableQuery(""); } }}>
-            {(schemas.length ? schemas : [schema]).map((s) => <option key={s} value={s}>schema {s}</option>)}
-          </select>
-          <label className="search-box ai-hover">
-            <AnimatedIcon name="search" size={14} />
-            <input placeholder="Buscar tabelas…" value={tableQuery} onChange={(e) => setTableQuery(e.target.value)} />
-          </label>
-          <ul>
-            {shownTables.map((t) => (
-              <li key={t.name} className={t.name === table ? "active" : ""} onClick={() => openTable(t.name)}>
-                <span className="te-kind">{t.kind === "table" ? "▦" : "◉"}</span>{t.name}
-              </li>
-            ))}
-            {shownTables.length === 0 && <li className="muted">Nenhuma tabela.</li>}
-          </ul>
-        </aside>
-      )}
-
       <section className="te-main">
         <div className="te-command-bar">
           <span className="te-command-title"><AnimatedIcon name="server" size={16} /> Tabelas</span>
@@ -264,8 +225,6 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </button>
         </div>
         <div className="te-toolbar">
-          <IconButton label={listOpen ? "Esconder lista de tabelas" : "Mostrar lista de tabelas"} icon="chevron"
-            className={listOpen ? "te-flip" : ""} onClick={() => setListOpen(!listOpen)} />
           <label className="search-box te-filter ai-hover">
             <AnimatedIcon name="search" size={14} />
             <input placeholder={`Filtro (WHERE): ${cols.slice(0, 2).map((c) => `${c.name} = …`).join(" and ") || "id > 10"}`}

@@ -36,7 +36,7 @@ function AppPreview() {
       <div className="lp-dots"><i /><i /><i /></div>
       <div className="lp-app">
         <aside className="lp-side">
-          <b className="lp-side-brand"><img src="/kavry.svg" alt="" />Kavry</b>
+          <b className="lp-side-brand"><img src="/kavry.svg" alt="" />kavry</b>
           {[["prod-postgres", true], ["staging-mysql", false], ["analytics", false]].map(([n, on]) => (
             <span key={n as string} className={on ? "lp-conn on" : "lp-conn"}><i />{n as string}</span>
           ))}
@@ -153,7 +153,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
     <div className="login-screen">
       <section className="lp-form">
         <div key={code ? "code" : "login"} className="lp-in">
-          <span className="lp-brand"><img src="/kavry.svg" alt="" />Kavry</span>
+          <span className="lp-brand"><img src="/kavry.svg" alt="" />kavry</span>
 
           {code ? (
             <>

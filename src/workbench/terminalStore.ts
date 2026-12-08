@@ -7,8 +7,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { api } from "../api";
 
-export const DARK: ITheme = { background: "#00000000", foreground: "#FFF7F0", cursor: "#F26B1D", selectionBackground: "#F26B1D55" };
-export const LIGHT: ITheme = { background: "#00000000", foreground: "#17110C", cursor: "#F26B1D", selectionBackground: "#F26B1D44" };
+export const DARK: ITheme = { background: "#00000000", foreground: "#F4F4F5", cursor: "#9F1239", selectionBackground: "#9F123955" };
+export const LIGHT: ITheme = { background: "#00000000", foreground: "#18181B", cursor: "#9F1239", selectionBackground: "#9F123944" };
 
 export interface TermOptions {
   program: string;
