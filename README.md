@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png" />
+    <img src="docs/brand/logo-light.png" width="320" alt="Kavry" />
+  </picture>
+</p>
+
 # Kavry
 
 IDE de banco de dados (estilo Navicat) com agentes de código integrados: Claude Code, Codex e GitHub CLI rodando em terminais reais dentro do app.
