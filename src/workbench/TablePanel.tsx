@@ -8,7 +8,7 @@ import { AddColumnDialog } from "./AddColumnDialog";
 import { IconButton } from "../components/IconButton";
 import { useWorkbench } from "./context";
 import { ExportButton, ImportDialog, pickCsv } from "../components/DataTransfer";
-import { countSql, pageSql, saveSql, Sort, Value } from "./tableSql";
+import { countSql, ident, literal, pageSql, saveSql, Sort, Value } from "./tableSql";
 
 export interface TableParams {
   conn: string;
@@ -52,6 +52,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
 
   const [insertMenu, setInsertMenu] = useState<{ x: number; y: number; trigger: "table-add" } | null>(null);
   const [addingColumn, setAddingColumn] = useState(false);
+  const [cellMenu, setCellMenu] = useState<(Cell & { x: number; y: number }) | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const hasPk = cols.some((c) => c.primaryKey);
@@ -117,10 +118,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     return ch?.has(c) ? ch.get(c)! : rows[r][c];
   };
 
-  function commitEdit(value: Value) {
-    if (!editing) return;
-    const { row, col, isNew } = editing;
-    setEditing(null);
+  function setCellValue(row: number, col: number, isNew: boolean, value: Value) {
     if (isNew) {
       setInserts((all) => all.map((m, i) => (i === row ? new Map(m).set(col, value) : m)));
       return;
@@ -132,6 +130,13 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
       if (m.size) next.set(row, m); else next.delete(row);
       return next;
     });
+  }
+
+  function commitEdit(value: Value) {
+    if (!editing) return;
+    const { row, col, isNew } = editing;
+    setEditing(null);
+    setCellValue(row, col, isNew, value);
   }
 
   async function save() {
@@ -198,8 +203,9 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
       <td key={c}
         className={`${changed ? "te-changed" : ""} ${isFocus ? "te-focus" : ""}`}
         onClick={() => setFocus({ row: r, col: c, isNew })}
+        onContextMenu={(e) => { e.preventDefault(); setFocus({ row: r, col: c, isNew }); setCellMenu({ row: r, col: c, isNew, x: e.clientX, y: e.clientY }); }}
         onDoubleClick={() => editable || isNew ? setEditing({ row: r, col: c, isNew, value: v ?? "" }) : undefined}
-        title={v ?? "NULL"}
+        title={cellMenu ? undefined : v ?? "NULL"}
       >
         {isEditing ? (
           <input autoFocus className="te-input" value={editing.value}
@@ -345,6 +351,28 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </div>
         )}
 
+        {cellMenu && createPortal(
+          <ContextMenu x={cellMenu.x} y={cellMenu.y} onClose={() => setCellMenu(null)} items={(() => {
+            const { row, col, isNew } = cellMenu;
+            const v = valueAt(row, col, isNew);
+            const canEdit = editable || isNew;
+            const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => {});
+            return [
+              { label: "Copiar valor", run: () => copy(v ?? "NULL") },
+              { label: "Copiar linha", run: () => copy(cols.map((_, c) => valueAt(row, c, isNew) ?? "NULL").join("	")) },
+              "-",
+              { label: "Editar", disabled: !canEdit, run: () => setEditing({ row, col, isNew, value: v ?? "" }) },
+              { label: "Definir NULL", disabled: !canEdit, run: () => setCellValue(row, col, isNew, null) },
+              "-",
+              { label: "Filtrar por este valor", disabled: isNew, run: () => {
+                if (!confirmDiscard()) return;
+                const f = v === null ? `${ident(cols[col].name)} IS NULL` : `${ident(cols[col].name)} = ${literal(v)}`;
+                setFilterText(f); setFilter(f); setPage(0);
+              } },
+            ];
+          })()} />,
+          document.body,
+        )}
         {insertMenu && !productionReadOnly && createPortal(
           <ContextMenu {...insertMenu} onClose={() => setInsertMenu(null)} items={[
             { label: "Inserir linha", disabled: !writableTable, run: addRow },

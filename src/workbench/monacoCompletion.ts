@@ -61,7 +61,9 @@ export function registerSqlCompletion(monaco: Monaco) {
       const items = suggest(model.getValue(), model.getOffsetAt(position), tables);
       return {
         suggestions: items.map((s, i) => ({
-          label: { label: s.label, description: s.detail },
+          label: s.label,
+          detail: s.detail,
+          filterText: s.label,
           kind: kinds[s.kind],
           insertText: s.insert,
           range,

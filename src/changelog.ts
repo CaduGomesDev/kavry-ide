@@ -1,6 +1,21 @@
 /** Histórico de versões exibido em Preferências → Versões. A mais recente primeiro. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: "0.2.8",
+    date: "2026-12-07",
+    notes: ["Nova conexão: escolha do banco com ícones (MySQL e SQL Server em breve).", "Túnel SSH com botão de ligar/desligar.", "Senhas sempre salvas no cofre do sistema."],
+  },
+  {
+    version: "0.2.7",
+    date: "2026-12-07",
+    notes: ["Menus de clique direito com o tamanho certo.", "Menu Explicar não fica mais cortado."],
+  },
+  {
+    version: "0.2.6",
+    date: "2026-12-07",
+    notes: ["Nova logo: K centralizado no escudo.", "Clique direito na célula: copiar valor ou linha, editar, definir NULL e filtrar por este valor."],
+  },
+  {
     version: "0.2.5",
     date: "2026-12-07",
     notes: ["Aba de tabela mais limpa: sem a lista de tabelas do meio, a grade usa a largura toda."],

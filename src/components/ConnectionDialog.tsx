@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, defaultSsh, Profile, SshConfig } from "../api";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
+import { DbIcon, DB_ENGINES } from "./DbIcons";
 
 const empty: Profile = {
   id: "",
@@ -83,7 +84,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
     setError("");
     try {
       const saved = await api.saveProfile(
-        { ...p, name: p.name.trim() || `${p.user}@${p.host}/${p.database}` },
+        { ...p, name: p.name.trim() || `${p.user}@${p.host}/${p.database}`, savePassword: true, ssh: { ...p.ssh, saveSecret: true } },
         typedPassword(),
         typedSshSecret(),
       );
@@ -126,7 +127,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal conn-dialog" role="dialog" aria-label="Nova conexão" onClick={(e) => e.stopPropagation()}>
         <header className="cd-title">
-          <span>{editing ? `Editar conexão — ${initial!.name}` : "Nova conexão (PostgreSQL)"}</span>
+          <span>{editing ? `Editar conexão — ${initial!.name}` : "Nova conexão"}</span>
           <IconButton label="Fechar" icon="x" size={15} onClick={onClose} />
         </header>
 
@@ -139,6 +140,18 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
         </nav>
 
         <div className="cd-body">
+          {!editing && (
+            <div className="cd-engines" role="radiogroup" aria-label="Banco de dados">
+              {DB_ENGINES.map((e) => (
+                <button key={e.id} type="button" role="radio" aria-checked={e.id === "postgres"} disabled={!e.ready}
+                  className={e.id === "postgres" ? "active" : ""} title={e.ready ? e.label : `${e.label}: em breve`}>
+                  <DbIcon engine={e.id} />
+                  <span>{e.label}</span>
+                  {!e.ready && <small>em breve</small>}
+                </button>
+              ))}
+            </div>
+          )}
           <div className={`cd-diagram ${status}`} aria-live="polite">
             <div className="cd-node">
               <img src="/kavry.svg" alt="" />
@@ -155,10 +168,8 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               </>
             )}
             <div className="cd-node">
-              <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" />
-              </svg>
-              <span>Banco de dados</span>
+              <DbIcon engine="postgres" size={46} />
+              <span>PostgreSQL</span>
             </div>
           </div>
 
@@ -210,13 +221,8 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               <label htmlFor="cd-pass">Senha do banco:</label>
               <input id="cd-pass" className="cd-half" type="password" value={password}
                 onChange={(e) => { setPassword(e.target.value); setTest({ kind: "idle" }); }}
-                placeholder={editing && p.savePassword ? "••••••  (mantida)" : ""} />
+                placeholder={editing ? "••••••  (mantida)" : ""} />
 
-              <span />
-              <label className="cd-check">
-                <input type="checkbox" checked={p.savePassword} onChange={(e) => set("savePassword", e.target.checked)} />
-                Salvar senha
-              </label>
             </div>
           )}
 
@@ -237,8 +243,9 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
           {tab === "ssh" && (
             <div className="cd-form">
               <span />
-              <label className="cd-check">
-                <input type="checkbox" checked={p.ssh.enabled} onChange={(e) => setSsh("enabled", e.target.checked)} />
+              <label className="cd-check cd-switch">
+                <button type="button" role="switch" aria-checked={p.ssh.enabled} className={`toggle ${p.ssh.enabled ? "on" : ""}`}
+                  onClick={() => setSsh("enabled", !p.ssh.enabled)}><i /></button>
                 Usar túnel SSH
               </label>
               <fieldset className="cd-fieldset" disabled={!p.ssh.enabled}>
@@ -270,13 +277,8 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
                 <label htmlFor="ssh-secret">{p.ssh.auth === "key" ? "Senha da chave:" : "Senha:"}</label>
                 <input id="ssh-secret" className="cd-half" type="password" value={sshSecret}
                   onChange={(e) => { setSshSecret(e.target.value); setTest({ kind: "idle" }); }}
-                  placeholder={editing && p.ssh.saveSecret ? "••••••  (mantida)" : p.ssh.auth === "key" ? "se a chave tiver senha" : ""} />
+                  placeholder={editing && p.ssh.enabled ? "••••••  (mantida)" : p.ssh.auth === "key" ? "se a chave tiver senha" : ""} />
 
-                <span />
-                <label className="cd-check">
-                  <input type="checkbox" checked={p.ssh.saveSecret} onChange={(e) => setSsh("saveSecret", e.target.checked)} />
-                  Salvar senha
-                </label>
 
                 <label>Chave do servidor:</label>
                 <div className="cd-hostkey">

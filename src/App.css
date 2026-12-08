@@ -773,6 +773,8 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .dt-export > button { display: inline-flex; align-items: center; gap: 6px; }
 .dt-menu { position: absolute; right: 0; bottom: auto; top: 100%; z-index: 20; min-width: 240px; }
 .grid-status .dt-menu { top: auto; bottom: 100%; }
+.dt-menu.abre-direita { left: 0; right: auto; }
+.dt-menu button { white-space: nowrap; }
 .dt-import { width: min(900px, 92vw); max-height: 86vh; }
 .dt-opts { display: flex; gap: 18px; align-items: center; }
 .dt-opts label { display: flex; gap: 8px; align-items: center; }
@@ -781,7 +783,7 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .dt-preview th select { margin-top: 4px; max-width: 200px; }
 
 /* Context menu */
-.ctx-menu { position: fixed; z-index: 50; min-width: 220px; }
+.ctx-menu { position: fixed; right: auto; bottom: auto; z-index: 50; min-width: 220px; width: max-content; max-width: 320px; }
 .ctx-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .ctx-menu button.danger { color: #F87171; }
 .ctx-menu button:disabled { opacity: .45; cursor: default; }
@@ -960,3 +962,12 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .versions-tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; color: var(--accent); border: 1px solid var(--accent); }
 .versions-item ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
 
+
+/* escolha do banco na nova conexão */
+.cd-engines { display: flex; gap: 10px; justify-content: center; padding: 18px 0 4px; }
+.cd-engines button { position: relative; width: 132px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); }
+.cd-engines button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cd-engines button:disabled { cursor: default; opacity: 1; }
+.cd-engines button:disabled svg, .cd-engines button:disabled span { opacity: .45; filter: grayscale(.6); }
+.cd-engines small { position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 1px 6px; border-radius: 10px; background: var(--bg3); color: var(--muted); }
+.cd-switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }

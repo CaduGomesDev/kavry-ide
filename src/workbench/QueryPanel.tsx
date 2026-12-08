@@ -162,7 +162,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
         <div className="dt-export">
           <button className="ai-hover" disabled={running} onClick={() => setExplainMenu(!explainMenu)} title="Plano de execução">Explicar ▾</button>
           {explainMenu && (
-            <div className="tb-menu dt-menu" role="menu" onMouseLeave={() => setExplainMenu(false)}>
+            <div className="tb-menu dt-menu abre-direita" role="menu" onMouseLeave={() => setExplainMenu(false)}>
               <button role="menuitem" onClick={() => explain(false)}>Plano estimado (não executa)</button>
               <button role="menuitem" onClick={() => explain(true)}>Plano real (EXPLAIN ANALYZE)</button>
             </div>
@@ -193,6 +193,14 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
               fontFamily: settings.appearance.fontFamily,
               scrollBeyondLastLine: false,
               automaticLayout: true,
+              fixedOverflowWidgets: true,
+              quickSuggestions: { other: true, comments: false, strings: false },
+              suggestOnTriggerCharacters: true,
+              tabCompletion: "on",
+              acceptSuggestionOnEnter: "on",
+              wordBasedSuggestions: "off",
+              snippetSuggestions: "none",
+              suggest: { showWords: false, showIcons: true, preview: true, filterGraceful: true },
             }}
           />
         </div>
