@@ -3,7 +3,7 @@
 #
 # Uso:   ./scripts/publicar-versao.sh 0.2.0 "Novidade 1; Novidade 2"
 #
-# Antes: acrescente a versão em src/changelog.ts.
+# Antes: acrescente a versão em frontend/src/changelog.ts.
 # Faz:   ajusta a versão, gera o instalador assinado, cria o latest.json
 #        e envia tudo para o servidor de download (o app instalado detecta
 #        a versão nova em Preferências → Versões).
@@ -19,13 +19,13 @@ URL_BASE="${KAVRY_URL_BASE:-https://ide.kavry.com.br}"
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ"
 
-grep -q "\"$VERSAO\"" src/changelog.ts || { echo "Adicione a versão $VERSAO em src/changelog.ts antes de publicar."; exit 1; }
+grep -q "\"$VERSAO\"" frontend/src/changelog.ts || { echo "Adicione a versão $VERSAO em frontend/src/changelog.ts antes de publicar."; exit 1; }
 
 echo "==> Versão $VERSAO"
 node -e '
 const fs=require("fs"),v=process.argv[1];
-for (const f of ["package.json","src-tauri/tauri.conf.json"]) { const j=JSON.parse(fs.readFileSync(f,"utf8")); j.version=v; fs.writeFileSync(f, JSON.stringify(j,null,2)+"\n"); }
-const t="src-tauri/Cargo.toml"; fs.writeFileSync(t, fs.readFileSync(t,"utf8").replace(/^version = ".*"/m, `version = "${v}"`));
+for (const f of ["frontend/package.json","backend/tauri.conf.json"]) { const j=JSON.parse(fs.readFileSync(f,"utf8")); j.version=v; fs.writeFileSync(f, JSON.stringify(j,null,2)+"\n"); }
+const t="backend/Cargo.toml"; fs.writeFileSync(t, fs.readFileSync(t,"utf8").replace(/^version = ".*"/m, `version = "${v}"`));
 ' "$VERSAO"
 
 echo "==> Build assinado"
@@ -33,7 +33,7 @@ export TAURI_SIGNING_PRIVATE_KEY="$(cat "$HOME/.tauri/kavry.key")"
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 pnpm tauri build --bundles nsis
 
-PASTA=src-tauri/target/release/bundle/nsis
+PASTA=backend/target/release/bundle/nsis
 EXE="kavry_${VERSAO}_x64-setup.exe"
 [ -f "$PASTA/$EXE" ] && [ -f "$PASTA/$EXE.sig" ] || { echo "Instalador ou assinatura não encontrados em $PASTA"; exit 1; }
 

@@ -31,12 +31,12 @@ Feito com **Tauri 2** (Rust) + **React/TypeScript**.
 ## Rodando
 
 ```bash
-pnpm install
+pnpm install:frontend
 pnpm tauri dev      # desenvolvimento
 pnpm tauri build    # instalador
 ```
 
-> `src-tauri/.cargo/config.toml` limita a compilação a 2 jobs para não estourar memória no Windows. Aumente se tiver folga.
+> `backend/.cargo/config.toml` limita a compilação a 2 jobs para não estourar memória no Windows. Aumente se tiver folga.
 
 ## Login
 
@@ -63,13 +63,13 @@ Sem elas, o botão "Continuar com Google" avisa que o login não está configura
 ## Estrutura
 
 ```
-src/                  React (UI)
-  api.ts              ponte com os comandos Rust
-  components/         Sidebar, ResultGrid, Terminal, AgentPanel, ConnectionDialog
-src-tauri/src/
-  profiles.rs         perfis + cofre de senhas
-  db.rs               conexões e queries Postgres (tokio-postgres)
-  pty.rs              terminais reais (ConPTY) para os agentes
+frontend/             React (UI) com Vite
+  src/api.ts          ponte com os comandos Rust
+  src/components/     Sidebar, ResultGrid, Terminal, AgentPanel, ConnectionDialog
+backend/              Rust (Tauri)
+  src/profiles.rs     perfis + cofre de senhas
+  src/db.rs           conexões e queries Postgres (tokio-postgres)
+  src/pty.rs          terminais reais (ConPTY) para os agentes
 ```
 
 ## MCP do Kavry
