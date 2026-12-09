@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { POSTGRES_COLUMN_TYPES } from "./designerSql";
+import { Select } from "../components/Select";
 import { fqn, ident, literal } from "./tableSql";
 
 interface Props {
@@ -21,7 +22,8 @@ export function AddColumnDialog({ conn, schema, table, onClose, onAdded }: Props
 
   async function addColumn() {
     const column = name.trim();
-    if (!column || busy) return;
+    if (busy) return;
+    if (!column) return setError("Informe o nome da coluna.");
     if (column.includes("\0") || new TextEncoder().encode(column).length > 63) {
       setError("Use um nome de até 63 bytes, sem caracteres nulos.");
       return;
@@ -42,7 +44,7 @@ export function AddColumnDialog({ conn, schema, table, onClose, onAdded }: Props
 
   return (
     <div className="modal-backdrop" onClick={() => { if (!busy) onClose(); }}>
-      <form className="modal te-add-column" role="dialog" aria-modal="true" aria-label="Inserir coluna"
+      <form className="modal te-add-column" noValidate role="dialog" aria-modal="true" aria-label="Inserir coluna"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape" && !busy) {
@@ -57,9 +59,8 @@ export function AddColumnDialog({ conn, schema, table, onClose, onAdded }: Props
           <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
         </label>
         <label>Tipo
-          <select value={type} onChange={(e) => setType(e.target.value)} disabled={busy}>
-            {POSTGRES_COLUMN_TYPES.map((type) => <option key={type}>{type}</option>)}
-          </select>
+          <Select value={type} onChange={setType} disabled={busy} aria-label="Tipo"
+            options={(POSTGRES_COLUMN_TYPES as readonly string[]).map((t) => ({ value: t, label: t }))} />
         </label>
         <label>Valor padrão (opcional)
           <input value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} disabled={busy} />
@@ -71,7 +72,7 @@ export function AddColumnDialog({ conn, schema, table, onClose, onAdded }: Props
         {error && <div className="cd-result fail" role="alert">{error}</div>}
         <div className="actions">
           <button type="button" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button type="submit" className="primary" disabled={busy || !name.trim()}>
+          <button type="submit" className="primary" disabled={busy}>
             {busy ? "Adicionando..." : "Adicionar coluna"}
           </button>
         </div>

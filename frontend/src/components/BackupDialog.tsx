@@ -1,3 +1,4 @@
+import { appDialog } from "./AppDialog";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -50,7 +51,7 @@ export function BackupDialog({ profile, mode, onClose, onRestored }: Props) {
   async function run() {
     setError(""); setResult(""); setProgress(null);
     if (!file) return setError("Escolha o arquivo.");
-    if (mode === "restore" && !confirm(`Restaurar ${file} em "${profile.name}"?\n\nOs objetos do arquivo serão criados neste banco. Se algum já existir, nada é aplicado.`)) return;
+    if (mode === "restore" && !(await appDialog.confirm(`Restaurar ${file} em "${profile.name}"?\n\nOs objetos do arquivo serão criados neste banco. Se algum já existir, nada é aplicado.`))) return;
     setBusy(true);
     try {
       if (mode === "backup") {
@@ -108,7 +109,7 @@ export function BackupDialog({ profile, mode, onClose, onRestored }: Props) {
         <div className="actions">
           <button onClick={onClose} disabled={busy}>{result ? "Fechar" : "Cancelar"}</button>
           <button className="primary" onClick={run} disabled={busy || !file || (mode === "backup" && chosen.size === 0) || profile.production && mode === "restore"}
-            title={profile.production && mode === "restore" ? "Conexão de produção: restauração bloqueada" : undefined}>
+            data-tooltip={profile.production && mode === "restore" ? "Conexão de produção: restauração bloqueada" : undefined}>
             {busy ? "Trabalhando…" : mode === "backup" ? "Fazer backup" : "Restaurar"}
           </button>
         </div>

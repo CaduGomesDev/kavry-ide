@@ -1,3 +1,4 @@
+import { appDialog } from "../components/AppDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -127,7 +128,7 @@ export function ErPanel({ api: panel, params }: IDockviewPanelProps<ErParams>) {
         <span className="muted">{tables.length} tabela(s) · {relations.length} relação(ões)</span>
         <span className="spacer" />
         <button onClick={() => fit()}>Ajustar à tela</button>
-        <button onClick={() => confirm("Reorganizar todas as tabelas automaticamente?") && load(true)}>Reorganizar</button>
+        <button onClick={async () => await appDialog.confirm("Reorganizar todas as tabelas automaticamente?") && load(true)}>Reorganizar</button>
         <button className="ai-hover" onClick={exportSvg}><AnimatedIcon name="download" size={14} />SVG</button>
         <IconButton label="Recarregar" icon="refresh" onClick={() => load()} />
       </div>
@@ -146,9 +147,7 @@ export function ErPanel({ api: panel, params }: IDockviewPanelProps<ErParams>) {
             if (!p) return null;
             const on = !related || (related.has(r.fromTable) && related.has(r.toTable) && (r.fromTable === selected || r.toTable === selected));
             return (
-              <path key={`${r.fromTable}.${r.name}`} d={p.d} className={`er-rel ${on ? "" : "dim"} ${related && on ? "hl" : ""}`} markerEnd="url(#er-one)">
-                <title>{`${r.fromTable}(${r.fromColumns.join(", ")}) → ${r.toTable}(${r.toColumns.join(", ")})`}</title>
-              </path>
+              <path key={`${r.fromTable}.${r.name}`} d={p.d} className={`er-rel ${on ? "" : "dim"} ${related && on ? "hl" : ""}`} markerEnd="url(#er-one)" data-tooltip={`${r.fromTable}(${r.fromColumns.join(", ")}) → ${r.toTable}(${r.toColumns.join(", ")})`} />
             );
           })}
           {boxes.map((b) => {

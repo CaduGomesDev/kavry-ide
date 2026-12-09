@@ -1,4 +1,6 @@
+import { appDialog } from "./AppDialog";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 import { PlanNode, searchHistory, HistoryEntry } from "../workbench/sqlTools";
@@ -25,13 +27,13 @@ function PlanItem({ n }: { n: PlanNode }) {
   const misestimate = n.actualRows !== undefined && n.rows > 0 && (n.actualRows / n.rows > 10 || n.rows / Math.max(1, n.actualRows) > 10);
   return (
     <li>
-      <div className={`plan-node ${hot}`} title={n.detail || undefined} onClick={() => setOpen(!open)}>
+      <div className={`plan-node ${hot}`} data-tooltip={n.detail || undefined} onClick={() => setOpen(!open)}>
         {n.children.length > 0 ? <AnimatedIcon name="chevron" size={11} className={open ? "is-open" : ""} /> : <span className="plan-leaf" />}
         <b>{n.type}</b>
         {n.target && <span className="plan-target">{n.target}</span>}
         <span className="spacer" />
         <span className="plan-num">{n.time !== undefined ? `${n.time.toFixed(2)} ms` : `custo ${n.cost.toFixed(0)}`}</span>
-        <span className={`plan-num ${misestimate ? "plan-warn" : ""}`} title={misestimate ? "Estimativa de linhas muito diferente do real: rode ANALYZE na tabela" : undefined}>
+        <span className={`plan-num ${misestimate ? "plan-warn" : ""}`} data-tooltip={misestimate ? "Estimativa de linhas muito diferente do real: rode ANALYZE na tabela" : undefined}>
           {n.actualRows !== undefined ? `${n.actualRows} de ~${n.rows} linhas${n.loops && n.loops > 1 ? ` × ${n.loops}` : ""}` : `~${n.rows} linhas`}
         </span>
         <span className="plan-bar"><i style={{ width: `${Math.max(pct, 1)}%` }} /></span>
@@ -45,67 +47,134 @@ function PlanItem({ n }: { n: PlanNode }) {
 
 interface HistoryProps {
   conn: string | null;
+  /** Connection id → name, to label entries of other connections. */
+  names: Record<string, string>;
   onPick: (sql: string) => void;
   onRun: (sql: string) => void;
   onClose: () => void;
 }
 
-/** Drawer with the query history and favorites of the active connection. */
-export function HistoryDrawer({ conn, onPick, onRun, onClose }: HistoryProps) {
+type Status = "all" | "ok" | "failed";
+
+function ago(t: number) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "agora";
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  if (s < 7 * 86400) return `há ${Math.floor(s / 86400)} d`;
+  return new Date(t).toLocaleDateString("pt-BR");
+}
+
+const fmtMs = (ms: number) => `${ms.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ms`;
+
+/** "Biblioteca de queries": history and saved queries, in a popup. */
+export function HistoryModal({ conn, names, onPick, onRun, onClose }: HistoryProps) {
   const [, bump] = useState(0);
   const [q, setQ] = useState("");
-  const [favorites, setFavorites] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<Status>("all");
   const [allConns, setAllConns] = useState(false);
   useEffect(() => subscribeHistory(() => bump((n) => n + 1)), []);
-  const list = useMemo(
-    () => searchHistory(getHistory(), q, favorites).filter((e) => allConns || e.conn === conn),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, favorites, allConns, conn, getHistory()],
-  );
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
 
-  const when = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const all = getHistory();
+  const scoped = useMemo(() => all.filter((e) => allConns || e.conn === conn), [all, allConns, conn]);
+  const inTab = useMemo(() => searchHistory(scoped, q, saved), [scoped, q, saved]);
+  const list = inTab.filter((e) => status === "all" || (status === "ok" ? e.ok : !e.ok));
+  const counts = {
+    history: scoped.length,
+    saved: scoped.filter((e) => e.favorite).length,
+    ok: inTab.filter((e) => e.ok).length,
+    failed: inTab.filter((e) => !e.ok).length,
+  };
 
-  function star(e: HistoryEntry) {
+  async function star(e: HistoryEntry) {
     if (e.favorite) return setFavorite(e, false);
-    const name = prompt("Nome do favorito (opcional):", e.name ?? "") ?? undefined;
+    const name = await appDialog.text("Nome da query salva (opcional):", e.name ?? "") ?? undefined;
     setFavorite(e, true, name?.trim() || undefined);
   }
 
-  return (
-    <aside className="history">
-      <div className="history-head">
-        <div className="seg">
-          <button className={!favorites ? "active" : ""} onClick={() => setFavorites(false)}>Histórico</button>
-          <button className={favorites ? "active" : ""} onClick={() => setFavorites(true)}>Favoritos</button>
-        </div>
-        <span className="spacer" />
-        <IconButton label="Fechar" icon="x" size={13} onClick={onClose} />
-      </div>
-      <label className="search-box ai-hover">
-        <AnimatedIcon name="search" size={14} />
-        <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-      <label className="cd-check muted"><input type="checkbox" checked={allConns} onChange={(e) => setAllConns(e.target.checked)} />Todas as conexões</label>
-      <ul>
-        {list.map((e, i) => (
-          <li key={`${e.at}-${i}`} className={e.ok ? "" : "failed"} title="Clique: colocar no editor · duplo clique: executar"
-            onClick={() => onPick(e.sql)} onDoubleClick={() => onRun(e.sql)}>
-            {e.name && <b>{e.name}</b>}
-            <code>{e.sql.length > 300 ? e.sql.slice(0, 300) + "…" : e.sql}</code>
-            <div className="history-meta">
-              <span>{when(e.at)}{e.ms !== undefined ? ` · ${e.ms} ms` : ""}{e.ok ? "" : " · erro"}</span>
-              <span className="spacer" />
-              <IconButton label={e.favorite ? "Tirar dos favoritos" : "Favoritar"} icon="star" size={13}
-                className={e.favorite ? "is-fav" : ""} onClick={(ev) => { ev.stopPropagation(); star(e); }} />
-              <IconButton label="Remover" icon="trash" size={13} onClick={(ev) => { ev.stopPropagation(); removeEntry(e); }} />
-            </div>
-          </li>
-        ))}
-        {list.length === 0 && <li className="muted empty">{favorites ? "Nenhum favorito. Use a estrela num item do histórico." : "Nada ainda."}</li>}
-      </ul>
-      {!favorites && list.length > 0 && (
-        <button className="history-clear" onClick={() => confirm("Limpar o histórico? Os favoritos ficam.") && clearHistory()}>Limpar histórico</button>
-      )}
-    </aside>
+  const chip = (s: Status, label: string, n: number) => (
+    <button className={`ql-chip ${status === s ? "on" : ""}`} onClick={() => setStatus(s)}>{label}<b>{n}</b></button>
   );
+
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal ql-modal" role="dialog" aria-label="Biblioteca de queries" onClick={(e) => e.stopPropagation()}>
+        <header className="am-head">
+          <span className="am-head-icon"><AnimatedIcon name="history" size={18} /></span>
+          <div>
+            <h2>Biblioteca de queries</h2>
+            <small>{allConns ? "Todas as conexões" : (conn && names[conn]) || "Sem conexão"} · {counts.history} execuç{counts.history === 1 ? "ão" : "ões"}</small>
+          </div>
+          <IconButton className="am-close" label="Fechar" icon="x" onClick={onClose} />
+        </header>
+
+        <div className="ql-tools">
+          <div className="ql-seg">
+            <button className={!saved ? "on" : ""} onClick={() => setSaved(false)}>
+              <AnimatedIcon name="history" size={13} />Histórico<b>{counts.history}</b>
+            </button>
+            <button className={saved ? "on" : ""} onClick={() => setSaved(true)}>
+              <AnimatedIcon name="star" size={13} />Salvas<b>{counts.saved}</b>
+            </button>
+          </div>
+          <label className="ql-search">
+            <AnimatedIcon name="search" size={14} />
+            <input autoFocus placeholder="Buscar no SQL executado…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <button className="ql-clear ai-hover" disabled={saved || counts.history === counts.saved}
+            onClick={async () => await appDialog.confirm("Limpar o histórico? As queries salvas ficam.") && clearHistory()}>
+            <AnimatedIcon name="trash" size={13} />Limpar
+          </button>
+        </div>
+
+        <div className="ql-chips">
+          {chip("all", "Todas", inTab.length)}
+          {chip("ok", "Sucesso", counts.ok)}
+          {chip("failed", "Falhas", counts.failed)}
+          <span className="spacer" />
+          <button className={`ql-chip ${allConns ? "on" : ""}`} onClick={() => setAllConns(!allConns)}
+            data-tooltip="Mostrar também as queries das outras conexões">Todas as conexões</button>
+        </div>
+
+        <ul className="ql-list">
+          {list.map((e, i) => (
+            <li key={`${e.at}-${i}`} className={e.ok ? "" : "failed"} data-tooltip={e.sql.length > 2000 ? e.sql.slice(0, 2000) + "…" : e.sql}
+              onClick={() => { onPick(e.sql); onClose(); }} onDoubleClick={() => { onRun(e.sql); onClose(); }}>
+              <div className="ql-meta">
+                <span>{ago(e.at)}</span>
+                {e.ms !== undefined && <b>{fmtMs(e.ms)}</b>}
+                {!e.ok && <span className="ql-tag err">erro</span>}
+                {allConns && <span className="ql-tag">{names[e.conn] ?? "conexão removida"}</span>}
+                {e.name && <span className="ql-tag name">{e.name}</span>}
+                <span className="spacer" />
+                <span className="ql-actions">
+                  <IconButton label={e.favorite ? "Tirar das salvas" : "Salvar query"} icon="star" size={13}
+                    className={e.favorite ? "is-fav" : ""} onClick={(ev) => { ev.stopPropagation(); star(e); }} />
+                  <IconButton label="Remover" icon="trash" size={13} onClick={(ev) => { ev.stopPropagation(); removeEntry(e); }} />
+                </span>
+              </div>
+              <code>{e.sql.replace(/\s+/g, " ")}</code>
+            </li>
+          ))}
+          {list.length === 0 && (
+            <li className="ql-empty muted">
+              {q ? "Nada encontrado." : saved ? "Nenhuma query salva. Use a estrela num item do histórico." : "Nenhuma query executada ainda."}
+            </li>
+          )}
+        </ul>
+
+        <footer className="am-foot">
+          <span className="muted">Clique numa query para carregá-la no editor · duplo clique executa.</span>
+          <span className="spacer" />
+          <button onClick={onClose}>Fechar</button>
+        </footer>
+      </div>
+    </div>
+  , document.body);
 }

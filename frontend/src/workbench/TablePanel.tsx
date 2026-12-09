@@ -1,3 +1,4 @@
+import { appDialog } from "../components/AppDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IDockviewPanelProps } from "dockview-react";
@@ -107,8 +108,8 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
 
   useEffect(() => { resetEdits(); load(); }, [load]);
 
-  function confirmDiscard() {
-    return dirty === 0 || confirm(`Descartar ${dirty} alteração(ões) não salvas?`);
+  async function confirmDiscard() {
+    return dirty === 0 || await appDialog.confirm(`Descartar ${dirty} alteração(ões) não salvas?`);
   }
 
   // ---- edits ------------------------------------------------------------
@@ -181,8 +182,8 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
     }
   }
 
-  function toggleSort(name: string) {
-    if (!confirmDiscard()) return;
+  async function toggleSort(name: string) {
+    if (!(await confirmDiscard())) return;
     setPage(0);
     setSort((s) => (s?.column !== name ? { column: name, desc: false } : s.desc ? null : { column: name, desc: true }));
   }
@@ -205,7 +206,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
         onClick={() => setFocus({ row: r, col: c, isNew })}
         onContextMenu={(e) => { e.preventDefault(); setFocus({ row: r, col: c, isNew }); setCellMenu({ row: r, col: c, isNew, x: e.clientX, y: e.clientY }); }}
         onDoubleClick={() => editable || isNew ? setEditing({ row: r, col: c, isNew, value: v ?? "" }) : undefined}
-        title={cellMenu ? undefined : v ?? "NULL"}
+        data-tooltip={cellMenu ? undefined : v ?? "NULL"}
       >
         {isEditing ? (
           <input autoFocus className="te-input" value={editing.value}
@@ -235,7 +236,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
             <AnimatedIcon name="search" size={14} />
             <input placeholder={`Filtro (WHERE): ${cols.slice(0, 2).map((c) => `${c.name} = …`).join(" and ") || "id > 10"}`}
               value={filterText} onChange={(e) => setFilterText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && confirmDiscard()) { setPage(0); setFilter(filterText); } }} />
+              onKeyDown={async (e) => { if (e.key === "Enter" && await confirmDiscard()) { setPage(0); setFilter(filterText); } }} />
           </label>
           {sort && <span className="te-chip">ordem: {sort.column} {sort.desc ? "↓" : "↑"}</span>}
           <span className="spacer" />
@@ -252,7 +253,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
             {(["table-add"] as const).map((icon) => (
               <IconButton key={icon} label="Inserir"
                 icon={icon} size={16} aria-haspopup="menu" aria-expanded={insertMenu?.trigger === icon}
-                disabled={loading || productionReadOnly} title={readOnlyReason}
+                disabled={loading || productionReadOnly} data-tooltip={readOnlyReason}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   const anchor = e.currentTarget.getBoundingClientRect();
@@ -273,7 +274,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
               title={readOnlyReason} onClick={() => wb.openDesigner(conn, schema, table)} />
             <IconButton label="Importar CSV" icon="upload" size={16} disabled={loading || !writableTable || dirty > 0}
               title={readOnlyReason} onClick={importCsv} />
-            <IconButton label="Recarregar" icon="refresh" size={16} onClick={() => confirmDiscard() && load()} />
+            <IconButton label="Recarregar" icon="refresh" size={16} onClick={async () => await confirmDiscard() && load()} />
           </div>
         </div>
 
@@ -298,7 +299,7 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
                       : new Set())} />
                 </th>
                 {cols.map((c) => (
-                  <th key={c.name} onClick={() => toggleSort(c.name)} title={`${c.dataType}${c.nullable ? "" : " not null"}${c.default ? ` default ${c.default}` : ""}\nClique para ordenar`}>
+                  <th key={c.name} onClick={() => toggleSort(c.name)} data-tooltip={`${c.dataType}${c.nullable ? "" : " not null"}${c.default ? ` default ${c.default}` : ""}\nClique para ordenar`}>
                     {c.primaryKey && <span className="te-pk">⚿</span>}
                     <b>{c.name}</b> <span className="te-type">{c.dataType}</span>
                     {sort?.column === c.name && <span className="te-sort">{sort.desc ? "↓" : "↑"}</span>}
@@ -364,8 +365,8 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
               { label: "Editar", disabled: !canEdit, run: () => setEditing({ row, col, isNew, value: v ?? "" }) },
               { label: "Definir NULL", disabled: !canEdit, run: () => setCellValue(row, col, isNew, null) },
               "-",
-              { label: "Filtrar por este valor", disabled: isNew, run: () => {
-                if (!confirmDiscard()) return;
+              { label: "Filtrar por este valor", disabled: isNew, run: async () => {
+                if (!(await confirmDiscard())) return;
                 const f = v === null ? `${ident(cols[col].name)} IS NULL` : `${ident(cols[col].name)} = ${literal(v)}`;
                 setFilterText(f); setFilter(f); setPage(0);
               } },
@@ -404,9 +405,9 @@ export function TablePanel({ api: panel, params }: IDockviewPanelProps<TablePara
           </span>
           {editable && <span className="muted">Duplo clique edita · Enter confirma · Shift+Del = NULL</span>}
           <span className="spacer" />
-          <button disabled={page === 0} onClick={() => confirmDiscard() && setPage(page - 1)}>‹</button>
+          <button disabled={page === 0} onClick={async () => await confirmDiscard() && setPage(page - 1)}>‹</button>
           <span>página {page + 1}{pages ? ` de ${pages}` : ""}</span>
-          <button disabled={pages !== null && page + 1 >= pages} onClick={() => confirmDiscard() && setPage(page + 1)}>›</button>
+          <button disabled={pages !== null && page + 1 >= pages} onClick={async () => await confirmDiscard() && setPage(page + 1)}>›</button>
         </div>
       </section>
     </div>

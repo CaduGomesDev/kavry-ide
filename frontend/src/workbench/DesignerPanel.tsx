@@ -1,9 +1,11 @@
+import { appDialog } from "../components/AppDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
 import { api, isProductionReadOnly, ColumnInfo, TableInfo } from "../api";
 import { AnimatedIcon } from "../components/AnimatedIcon";
 import { IconButton } from "../components/IconButton";
 import { useWorkbench } from "./context";
+import { ComboInput, Select } from "../components/Select";
 import { alterSql, createSql, DCol, Design, DForeignKey, DIndex, fromServer, POSTGRES_COLUMN_TYPES, validate } from "./designerSql";
 
 export interface DesignerParams {
@@ -14,6 +16,7 @@ export interface DesignerParams {
 }
 
 const ACTIONS: [string, string][] = [["a", "nada (no action)"], ["r", "impedir (restrict)"], ["c", "em cascata"], ["n", "definir NULL"], ["d", "definir padrão"]];
+const actionOptions = ACTIONS.map(([value, label]) => ({ value, label }));
 
 type Tab = "columns" | "indexes" | "fks" | "options" | "sql";
 
@@ -137,15 +140,14 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
 
   return (
     <div className="dz">
-      <datalist id="dz-types">{POSTGRES_COLUMN_TYPES.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="dz-head">
         <label>Tabela <input value={d.name} placeholder="nome_da_tabela" onChange={(e) => update((x) => (x.name = e.target.value))} /></label>
         <span className="muted">schema {schema}</span>
         <span className="spacer" />
-        {before && <IconButton label="Recarregar" icon="refresh" onClick={() => (!dirty || confirm("Descartar as alterações?")) && load()} />}
+        {before && <IconButton label="Recarregar" icon="refresh" onClick={async () => (!dirty || await appDialog.confirm("Descartar as alterações?")) && load()} />}
         {dirty && before && <button onClick={() => setD(structuredClone(before))}>Descartar</button>}
         <button className="primary" disabled={busy || !dirty || productionReadOnly} onClick={save}
-          title={productionReadOnly ? "Conexão de produção: somente leitura" : undefined}>
+          data-tooltip={productionReadOnly ? "Conexão de produção: somente leitura" : undefined}>
           {busy ? "Salvando…" : before ? "Salvar alterações" : "Criar tabela"}
         </button>
       </div>
@@ -178,7 +180,7 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
               <col className="dz-check-col" /><col /><col /><col className="dz-action-col" />
             </colgroup>
             <thead>
-              <tr><th>Nome</th><th>Tipo</th><th className="te-sel" title="Aceita NULL">Nulo</th><th title="Chave primária">Chave</th><th>Padrão</th><th>Comentário</th><th /></tr>
+              <tr><th>Nome</th><th>Tipo</th><th className="te-sel" data-tooltip="Aceita NULL">Nulo</th><th data-tooltip="Chave primária">Chave</th><th>Padrão</th><th>Comentário</th><th /></tr>
             </thead>
             <tbody>
               {d.columns.map((c, i) => {
@@ -188,7 +190,7 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
                     <td><input value={c.name} onChange={(e) => setCol(i, { name: e.target.value })} /></td>
                     <td>
                       {c.special ? <span className="muted">{c.dataType} · {c.special}</span> : (
-                        <input list="dz-types" value={c.dataType} onChange={(e) => setCol(i, { dataType: e.target.value })} />
+                        <ComboInput value={c.dataType} aria-label="Tipo" suggestions={POSTGRES_COLUMN_TYPES} onChange={(v) => setCol(i, { dataType: v })} />
                       )}
                     </td>
                     <td className="te-sel"><input type="checkbox" aria-label="Aceita NULL" checked={c.nullable && !pk} disabled={pk}
@@ -252,18 +254,19 @@ export function DesignerPanel({ api: panel, params }: IDockviewPanelProps<Design
                       <td><input value={fk.name} onChange={(e) => update((x) => (x.foreignKeys[i].name = e.target.value))} /></td>
                       <td><ColumnPicker all={colNames} value={fk.columns} onChange={(v) => update((x) => (x.foreignKeys[i].columns = v))} /></td>
                       <td>
-                        <select value={fk.refTable} onFocus={() => refColumns(fk.refTable)}
-                          onChange={(e) => { refColumns(e.target.value); update((x) => { x.foreignKeys[i].refTable = e.target.value; x.foreignKeys[i].refSchema = schema; x.foreignKeys[i].refColumns = []; }); }}>
-                          <option value="">—</option>
-                          {fk.refTable && !tables.some((t) => t.name === fk.refTable) && <option value={fk.refTable}>{fk.refSchema}.{fk.refTable}</option>}
-                          {tables.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
-                        </select>
+                        <Select value={fk.refTable} aria-label="Tabela referenciada" onOpen={() => refColumns(fk.refTable)}
+                          onChange={(t) => { refColumns(t); update((x) => { x.foreignKeys[i].refTable = t; x.foreignKeys[i].refSchema = schema; x.foreignKeys[i].refColumns = []; }); }}
+                          options={[
+                            { value: "", label: "—" },
+                            ...(fk.refTable && !tables.some((t) => t.name === fk.refTable) ? [{ value: fk.refTable, label: `${fk.refSchema}.${fk.refTable}` }] : []),
+                            ...tables.map((t) => ({ value: t.name, label: t.name })),
+                          ]} />
                       </td>
                       <td onMouseEnter={() => refColumns(fk.refTable)}>
                         <ColumnPicker all={refs.length ? refs : fk.refColumns} value={fk.refColumns} onChange={(v) => update((x) => (x.foreignKeys[i].refColumns = v))} />
                       </td>
-                      <td><select value={fk.onDelete} onChange={(e) => update((x) => (x.foreignKeys[i].onDelete = e.target.value))}>{ACTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
-                      <td><select value={fk.onUpdate} onChange={(e) => update((x) => (x.foreignKeys[i].onUpdate = e.target.value))}>{ACTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
+                      <td><Select value={fk.onDelete} aria-label="Ao excluir" options={actionOptions} onChange={(v) => update((x) => (x.foreignKeys[i].onDelete = v))} /></td>
+                      <td><Select value={fk.onUpdate} aria-label="Ao atualizar" options={actionOptions} onChange={(v) => update((x) => (x.foreignKeys[i].onUpdate = v))} /></td>
                       <td className="dz-actions"><IconButton label="Remover chave" icon="trash" size={13} onClick={() => update((x) => x.foreignKeys.splice(i, 1))} /></td>
                     </tr>
                   );
@@ -299,10 +302,8 @@ function ColumnPicker({ all, value, onChange }: { all: string[]; value: string[]
         <span key={c} className="te-chip">{c}<button aria-label={`Tirar ${c}`} onClick={() => onChange(value.filter((x) => x !== c))}>×</button></span>
       ))}
       {rest.length > 0 && (
-        <select value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
-          <option value="">＋</option>
-          {rest.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <Select value="" placeholder="＋" aria-label="Adicionar coluna" onChange={(c) => onChange([...value, c])}
+          options={rest.map((c) => ({ value: c, label: c }))} />
       )}
     </div>
   );

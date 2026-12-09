@@ -1,3 +1,4 @@
+import { appDialog } from "../components/AppDialog";
 import { useCallback, useEffect, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
 import { api } from "../api";
@@ -63,7 +64,7 @@ export function MonitorPanel({ api: panel, params }: IDockviewPanelProps<Monitor
 
   async function act(kind: "cancel" | "terminate", pid: string) {
     const q = kind === "cancel" ? `Cancelar a consulta do PID ${pid}?` : `Encerrar a sessão do PID ${pid}? A conexão dela cai e a transação é desfeita.`;
-    if (!confirm(q)) return;
+    if (!(await appDialog.confirm(q))) return;
     try {
       await api.runQuery(conn, kind === "cancel" ? cancelSql(pid) : terminateSql(pid));
       load();
@@ -107,11 +108,11 @@ export function MonitorPanel({ api: panel, params }: IDockviewPanelProps<Monitor
                   <tr key={i} className={tab === "sessions" && Number(r.seconds) > 60 && r.state === "active" ? "mon-slow" : ""}>
                     {pidCol && (
                       <td className="mon-actions">
-                        <button title="Cancelar a consulta (pg_cancel_backend)" onClick={() => act("cancel", r[pidCol]!)}>Cancelar</button>
-                        <button className="danger" title="Encerrar a sessão (pg_terminate_backend)" onClick={() => act("terminate", r[pidCol]!)}>Encerrar</button>
+                        <button data-tooltip="Cancelar a consulta (pg_cancel_backend)" onClick={() => act("cancel", r[pidCol]!)}>Cancelar</button>
+                        <button className="danger" data-tooltip="Encerrar a sessão (pg_terminate_backend)" onClick={() => act("terminate", r[pidCol]!)}>Encerrar</button>
                       </td>
                     )}
-                    {cols.map((c) => <td key={c} title={r[c] ?? ""}>{r[c] ?? <span className="te-null">—</span>}</td>)}
+                    {cols.map((c) => <td key={c} data-tooltip={r[c] ?? ""}>{r[c] ?? <span className="te-null">—</span>}</td>)}
                   </tr>
                 ))}
               </tbody>

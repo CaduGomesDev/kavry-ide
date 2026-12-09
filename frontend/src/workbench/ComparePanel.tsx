@@ -1,7 +1,9 @@
+import { appDialog } from "../components/AppDialog";
 import { useEffect, useMemo, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
 import { api } from "../api";
 import { useWorkbench } from "./context";
+import { Select } from "../components/Select";
 import { DataDiff, dataDiff, dataSyncSql, DiffItem, migrationScript, Side, SideObject, structureDiff } from "./compare";
 import { fromServer } from "./designerSql";
 import type { Col } from "./tableSql";
@@ -111,7 +113,7 @@ export function ComparePanel({ api: panel, params }: IDockviewPanelProps<Compare
 
   async function apply() {
     if (!script.trim()) return;
-    if (!confirm(`Executar o script em ${targetProfile?.name} · ${target.schema}? Tudo numa transação: se algo falhar, nada muda.`)) return;
+    if (!(await appDialog.confirm(`Executar o script em ${targetProfile?.name} · ${target.schema}? Tudo numa transação: se algo falhar, nada muda.`))) return;
     setBusy("Aplicando…"); setError("");
     try {
       await api.runQuery(target.conn, script);
@@ -132,12 +134,10 @@ export function ComparePanel({ api: panel, params }: IDockviewPanelProps<Compare
   const EndPicker = ({ label, value, onChange }: { label: string; value: End; onChange: (e: End) => void }) => (
     <fieldset className="cmp-end">
       <legend>{label}</legend>
-      <select value={value.conn} onChange={(e) => { const conn = e.target.value; schemasOf(conn); onChange({ conn, schema: "public" }); }}>
-        {wb.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}{p.production ? " (produção)" : ""}</option>)}
-      </select>
-      <select value={value.schema} onChange={(e) => onChange({ ...value, schema: e.target.value })}>
-        {(schemas[value.conn] ?? [value.schema]).map((s) => <option key={s} value={s}>{s}</option>)}
-      </select>
+      <Select value={value.conn} aria-label={`Conexão (${label})`} onChange={(conn) => { schemasOf(conn); onChange({ conn, schema: "public" }); }}
+        options={wb.profiles.map((p) => ({ value: p.id, label: `${p.name}${p.production ? " (produção)" : ""}` }))} />
+      <Select value={value.schema} aria-label={`Schema (${label})`} onChange={(schema) => onChange({ ...value, schema })}
+        options={(schemas[value.conn] ?? [value.schema]).map((s) => ({ value: s, label: s }))} />
     </fieldset>
   );
 

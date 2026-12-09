@@ -1,3 +1,4 @@
+import { appDialog } from "../components/AppDialog";
 import { useEffect, useRef, useState } from "react";
 import Editor, { BeforeMount, OnMount } from "@monaco-editor/react";
 import { IDockviewPanelProps } from "dockview-react";
@@ -6,10 +7,11 @@ import { ResultGrid } from "../components/ResultGrid";
 import { useWorkbench } from "./context";
 import { invalidateCatalog, registerSqlCompletion, setCompletionConnection } from "./monacoCompletion";
 import { AnimatedIcon } from "../components/AnimatedIcon";
-import { HistoryDrawer, PlanView } from "../components/QueryExtras";
+import { HistoryModal, PlanView } from "../components/QueryExtras";
 import { formatSql, planTree } from "./sqlTools";
-import { getHistory, recordRun, setFavorite, subscribeHistory } from "./historyStore";
+import { recordRun } from "./historyStore";
 import { IconButton } from "../components/IconButton";
+import { Select } from "../components/Select";
 
 export interface QueryParams {
   sql: string;
@@ -28,7 +30,6 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   const [running, setRunning] = useState(false);
   const [split, setSplit] = useState(0.5); // editor share of the height
   const [plan, setPlan] = useState<ReturnType<typeof planTree> | null>(null);
-  const [explainMenu, setExplainMenu] = useState(false);
   const [history, setHistory] = useState(false);
   const [sqlText, setSqlText] = useState(params.sql);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
@@ -54,7 +55,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
     if (settings.editor.confirmUnsafeWrites) {
       const risky = unsafeWrites(query);
       const msg = `Comando sem WHERE vai afetar TODAS as linhas:\n\n${risky.join("\n")}\n\nExecutar mesmo assim?`;
-      if (risky.length && !confirm(msg)) return;
+      if (risky.length && !(await appDialog.confirm(msg))) return;
     }
     if (!(await ensureConnected())) return;
     setRunning(true);
@@ -95,14 +96,13 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   }
 
   async function explain(analyze: boolean) {
-    setExplainMenu(false);
     const { activeId, ensureConnected } = wbRef.current;
     if (!activeId) return setError("Selecione uma conexão na barra lateral.");
     const query = currentSql().trim().replace(/;\s*$/, "");
     if (!query) return;
     if (query.includes(";")) return setError("Para o plano, selecione um único comando.");
     if (analyze && !/^\s*(select|with|values|table)\b/i.test(query)
-      && !confirm("EXPLAIN ANALYZE executa o comando de verdade (e pode alterar dados). Continuar?")) return;
+      && !(await appDialog.confirm("EXPLAIN ANALYZE executa o comando de verdade (e pode alterar dados). Continuar?"))) return;
     if (!(await ensureConnected())) return;
     setRunning(true);
     setError("");
@@ -122,12 +122,19 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   runRef.current = run;
   const formatRef = useRef(format);
   formatRef.current = format;
+  const explainRef = useRef(explain);
+  explainRef.current = explain;
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
     editor.addCommand(monaco.KeyCode.F5, () => runRef.current());
     editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF, () => formatRef.current());
+    // The execution plan lives in the editor's right-click menu.
+    editor.addAction({ id: "kavry.explain", label: "Plano de execução (estimado)", contextMenuGroupId: "1_kavry", contextMenuOrder: 1,
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE], run: () => { explainRef.current(false); } });
+    editor.addAction({ id: "kavry.explainAnalyze", label: "Plano de execução real (EXPLAIN ANALYZE)", contextMenuGroupId: "1_kavry", contextMenuOrder: 2,
+      run: () => { explainRef.current(true); } });
     if (params.autorun) {
       panel.updateParameters({ ...params, autorun: false });
       runRef.current();
@@ -154,21 +161,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   const active = wb.profiles.find((p) => p.id === wb.activeId);
   const limit = params.limit ?? settings.editor.maxRows;
   const limits = [...new Set([100, 500, 1000, 5000, 10000, 50000, settings.editor.maxRows])].sort((a, b) => a - b);
-
-  // Is the editor's SQL already a favorite of this connection?
-  const [, bumpHistory] = useState(0);
-  useEffect(() => subscribeHistory(() => bumpHistory((n) => n + 1)), []);
-  const favorite = getHistory().find((e) => e.favorite && e.conn === wb.activeId && e.sql === sqlText.trim());
-
-  function toggleFavorite() {
-    const sql = sqlText.trim();
-    if (!sql || !wb.activeId) return;
-    if (favorite) return setFavorite(favorite, false);
-    const name = prompt("Nome do favorito (opcional):") ?? undefined;
-    recordRun({ sql, conn: wb.activeId, at: Date.now(), ok: true });
-    const entry = getHistory().find((e) => e.conn === wb.activeId && e.sql === sql);
-    if (entry) setFavorite(entry, true, name?.trim() || undefined);
-  }
+  const names = Object.fromEntries(wb.profiles.map((p) => [p.id, p.name]));
 
   const last = results[tab];
   const state = running ? "executando…"
@@ -180,7 +173,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   return (
     <div className="query-panel">
       <div className="qbar">
-        <div className="qbar-crumbs" title={active ? `${active.user}@${active.host}:${active.port}/${active.database}` : undefined}>
+        <div className="qbar-crumbs" data-tooltip={active ? `${active.user}@${active.host}:${active.port}/${active.database}` : undefined}>
           <AnimatedIcon name="database" size={14} className="qbar-db" />
           <b>{active?.name ?? "Sem conexão"}</b>
           {active && <><span className="qbar-sep">›</span><span className="qbar-chip">{active.database}</span></>}
@@ -188,32 +181,20 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
           <code className={`qbar-state ${error ? "err" : ""}`}>{state}</code>
         </div>
         <span className="spacer" />
-        <IconButton label="Histórico e favoritos" icon="history" className={history ? "on" : ""} onClick={() => setHistory(!history)} />
-        <IconButton label={favorite ? "Remover dos favoritos" : "Salvar nos favoritos"} icon="star"
-          className={favorite ? "on" : ""} disabled={!sqlText.trim() || !wb.activeId} onClick={toggleFavorite} />
+        <IconButton label="Biblioteca de queries (histórico e salvas)" icon="history" className={history ? "on" : ""} onClick={() => setHistory(true)} />
         <IconButton label="Formatar SQL (Shift+Alt+F)" icon="code" onClick={format} />
-        <div className="dt-export">
-          <IconButton label="Plano de execução" icon="sparkles" className={explainMenu ? "on" : ""} disabled={running} onClick={() => setExplainMenu(!explainMenu)} />
-          {explainMenu && (
-            <div className="tb-menu dt-menu" role="menu" onMouseLeave={() => setExplainMenu(false)}>
-              <button role="menuitem" onClick={() => explain(false)}>Plano estimado (não executa)</button>
-              <button role="menuitem" onClick={() => explain(true)}>Plano real (EXPLAIN ANALYZE)</button>
-            </div>
-          )}
-        </div>
-        <label className="qbar-limit" title="Máximo de linhas trazidas por consulta nesta aba">
+        <div className="qbar-limit" data-tooltip="Máximo de linhas trazidas por consulta nesta aba">
           <span>Limite</span>
-          <select value={limit} onChange={(e) => panel.updateParameters({ ...params, limit: Number(e.target.value) })}>
-            {limits.map((n) => <option key={n} value={n}>{n.toLocaleString("pt-BR")}</option>)}
-          </select>
-        </label>
-        {active?.production && <span className="qbar-prod" title="Conexão de produção">PROD</span>}
+          <Select value={limit} aria-label="Limite de linhas" onChange={(n) => panel.updateParameters({ ...params, limit: n })}
+            options={limits.map((n) => ({ value: n, label: n.toLocaleString("pt-BR") }))} />
+        </div>
+        {active?.production && <span className="qbar-prod" data-tooltip="Conexão de produção">PROD</span>}
         {running ? (
-          <button className="qbar-run cancel ai-hover" onClick={cancel} title="Cancela a consulta no servidor">
+          <button className="qbar-run cancel ai-hover" onClick={cancel} data-tooltip="Cancela a consulta no servidor">
             <AnimatedIcon name="x" size={14} />Cancelar
           </button>
         ) : (
-          <button className="qbar-run ai-hover" onClick={() => run()} title="Executa a seleção ou tudo (Ctrl+Enter / F5)">
+          <button className="qbar-run ai-hover" onClick={() => run()} data-tooltip="Executa a seleção ou tudo (Ctrl+Enter / F5)">
             <AnimatedIcon name="bolt" size={14} />Executar<kbd>Ctrl+↵</kbd>
           </button>
         )}
@@ -261,7 +242,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
         </div>
       </div>
       {history && (
-        <HistoryDrawer conn={wb.activeId} onClose={() => setHistory(false)}
+        <HistoryModal conn={wb.activeId} names={names} onClose={() => setHistory(false)}
           onPick={(sql) => { editorRef.current?.setValue(sql); editorRef.current?.focus(); }}
           onRun={(sql) => { editorRef.current?.setValue(sql); run(sql); }} />
       )}

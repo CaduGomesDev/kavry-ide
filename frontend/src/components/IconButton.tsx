@@ -20,7 +20,7 @@ export function IconButton({ label, icon, size = 16, children, className = "", t
     <button
       type="button"
       aria-label={label}
-      title={title ?? label}
+      data-tooltip={title ?? label}
       className={`icon-btn fx-og ai-hover ${className}`}
       {...rest}
     >

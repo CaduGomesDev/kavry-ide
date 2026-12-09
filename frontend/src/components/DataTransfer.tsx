@@ -3,6 +3,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { IconButton } from "./IconButton";
 import { AnimatedIcon } from "./AnimatedIcon";
+import { Select } from "./Select";
 import { autoMap, detectSeparator, exportData, ExportFormat, FORMATS, importSql, parseCsv } from "../workbench/dataFormats";
 import type { Col, Value } from "../workbench/tableSql";
 
@@ -51,7 +52,7 @@ export function ExportButton({ getData, fileName, target, onDone, iconOnly = fal
         <IconButton label={busy ? "Exportando…" : "Exportar"} icon="download" size={16}
           disabled={busy} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
       ) : (
-        <button className="ai-hover" disabled={busy} onClick={() => setMenu(!menu)} title="Exportar">
+        <button className="ai-hover" disabled={busy} onClick={() => setMenu(!menu)} data-tooltip="Exportar">
           <AnimatedIcon name="download" size={14} />{busy ? "Exportando…" : "Exportar"}
         </button>
       )}
@@ -123,14 +124,14 @@ export function ImportDialog({ conn, schema, table, cols, file, onClose, onImpor
         <h2>Importar para {schema}.{table}</h2>
         <small className="muted">{file.path} · {data.length} linha(s)</small>
         <div className="dt-opts">
-          <label>Separador:
-            <select value={sep} onChange={(e) => setSep(e.target.value)}>
-              <option value=",">vírgula (,)</option>
-              <option value=";">ponto e vírgula (;)</option>
-              <option value={"\t"}>tab</option>
-              <option value="|">barra (|)</option>
-            </select>
-          </label>
+          <div className="dt-sep">Separador:
+            <Select value={sep} onChange={setSep} aria-label="Separador" options={[
+              { value: ",", label: "vírgula (,)" },
+              { value: ";", label: "ponto e vírgula (;)" },
+              { value: "\t", label: "tab" },
+              { value: "|", label: "barra (|)" },
+            ]} />
+          </div>
           <label className="cd-check"><input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />Primeira linha é o cabeçalho</label>
         </div>
         <div className="dt-preview">
@@ -139,10 +140,9 @@ export function ImportDialog({ conn, schema, table, cols, file, onClose, onImpor
               <tr>{header.map((h, i) => (
                 <th key={i}>
                   <div className="muted">{h}</div>
-                  <select value={mapping[i] ?? -1} onChange={(e) => setMapping(mapping.map((m, j) => (j === i ? Number(e.target.value) : m)))}>
-                    <option value={-1}>— ignorar —</option>
-                    {cols.map((c, j) => <option key={c.name} value={j}>{c.name} ({c.dataType})</option>)}
-                  </select>
+                  <Select value={mapping[i] ?? -1} aria-label={`Coluna de destino de ${h}`}
+                    onChange={(v) => setMapping(mapping.map((m, j) => (j === i ? v : m)))}
+                    options={[{ value: -1, label: "— ignorar —" }, ...cols.map((c, j) => ({ value: j, label: `${c.name} (${c.dataType})` }))]} />
                 </th>
               ))}</tr>
             </thead>

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { AppDialogHost } from "./components/AppDialog";
+import { TooltipHost } from "./components/TooltipHost";
 import { api } from "./api";
 import { LoginScreen } from "./components/LoginScreen";
 import { applyThemeEarly, loadSession, signedIn, SWITCH_KEY } from "./session";
@@ -25,5 +27,7 @@ function Root() {
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <Root />
+    <AppDialogHost />
+    <TooltipHost />
   </React.StrictMode>,
 );

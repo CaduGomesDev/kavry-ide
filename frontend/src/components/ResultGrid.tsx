@@ -35,7 +35,7 @@ export function ResultGrid({ result }: { result: QueryResult }) {
             >
               <div className="cell rownum">{first + i + 1}</div>
               {row.map((v, j) => (
-                <div key={j} className={`cell ${v === null ? "null" : ""}`} title={v ?? "NULL"}>
+                <div key={j} className={`cell ${v === null ? "null" : ""}`} data-tooltip={v ?? "NULL"}>
                   {v ?? "NULL"}
                 </div>
               ))}

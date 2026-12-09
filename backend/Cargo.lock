@@ -2517,7 +2517,7 @@ dependencies = [
 
 [[package]]
 name = "kavry"
-version = "0.2.13"
+version = "0.2.15"
 dependencies = [
  "base64 0.22.1",
  "bytes",

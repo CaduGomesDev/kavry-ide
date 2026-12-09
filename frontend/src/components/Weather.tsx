@@ -111,16 +111,16 @@ export function Weather() {
     if (error) {
       return (
         <button type="button" className="tb-weather muted" style={{ cursor: "pointer", background: "none", border: 0 }}
-          onClick={allow} title="Clima indisponível — clique para permitir o acesso à localização">
+          onClick={allow} data-tooltip="Clima indisponível — clique para permitir o acesso à localização">
           📍 Permitir clima
         </button>
       );
     }
-    return <span className="tb-weather muted" title="Carregando clima…">…</span>;
+    return <span className="tb-weather muted" data-tooltip="Carregando clima…">…</span>;
   }
   const [icon, label] = describe(now.code, now.day);
   return (
-    <span className="tb-weather" title={`${label}${now.city ? ` · ${now.city}` : ""} · atualiza a cada 15 min`}>
+    <span className="tb-weather" data-tooltip={`${label}${now.city ? ` · ${now.city}` : ""} · atualiza a cada 15 min`}>
       <span className="tb-weather-icon">{icon}</span>
       {Math.round(now.temp)}°C
     </span>

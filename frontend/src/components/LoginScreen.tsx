@@ -159,7 +159,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
             <>
               <h1>Confirme no navegador</h1>
               <p className="lp-sub">Digite este código na página do GitHub que abriu.</p>
-              <button className="lp-code" title="Copiar código" onClick={() => copy(code)}>{code}</button>
+              <button className="lp-code" data-tooltip="Copiar código" onClick={() => copy(code)}>{code}</button>
               <span className={copied ? "lp-hint ok" : "lp-hint"}>{copied ? "Código copiado ✓" : "Clique no código para copiar"}</span>
               <div className="lp-wait"><span className="login-spinner" />Aguardando confirmação do GitHub…</div>
               <div className="lp-links">

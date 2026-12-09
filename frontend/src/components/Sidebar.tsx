@@ -1,3 +1,4 @@
+import { appDialog } from "./AppDialog";
 import { useState } from "react";
 import { api, isProductionReadOnly, ColumnInfo, DbObject, Profile, TableInfo } from "../api";
 import { ContextMenu, MenuEntry } from "./ContextMenu";
@@ -117,7 +118,7 @@ export function Sidebar(props: Props) {
 
   /** Runs a DDL statement after confirmation, then refreshes the schema. */
   async function runDdl(id: string, schema: string, sql: string, question: string) {
-    if (!confirm(`${question}\n\n${sql}`)) return;
+    if (!(await appDialog.confirm(`${question}\n\n${sql}`))) return;
     try {
       await api.runQuery(id, sql);
       await reloadSchema(id, schema);
@@ -144,9 +145,9 @@ export function Sidebar(props: Props) {
     items.push("-");
     items.push({
       label: "Renomear…", disabled: ro || kind === "aggregate",
-      run: () => {
+      run: async () => {
         const current = kind === "trigger" ? name.split(".").slice(1).join(".") : plain;
-        const to = prompt(`Novo nome para ${current}:`, current)?.trim();
+        const to = (await appDialog.text(`Novo nome para ${current}:`, current))?.trim();
         if (to && to !== current) runDdl(id, schema, renameSql(schema, name, kind, to), "Renomear?");
       },
     });
@@ -254,7 +255,7 @@ export function Sidebar(props: Props) {
                                   onClick={() => expandTable(p.id, s, t.name)}
                                   onDoubleClick={() => props.onOpenTable(p.id, s, t.name)}
                                   onContextMenu={(e) => objectMenu(e, p.id, s, t.name, t.kind)}
-                                  title="Duplo clique: abrir dados · botão direito: mais ações"
+                                  data-tooltip="Duplo clique: abrir dados · botão direito: mais ações"
                                 >
                                   <span className="caret"><AnimatedIcon name="chevron" size={12} className={open[tk] ? "is-open" : ""} /></span>
                                   <span className="label">{kindIcon[t.kind] ?? "▦"} {t.name}</span>
@@ -287,7 +288,7 @@ export function Sidebar(props: Props) {
                                   <ul>
                                     {list.map((o) => (
                                       <li key={o.name}>
-                                        <div className="node ai-hover obj" title={`${o.detail}\nDuplo clique: ver DDL`}
+                                        <div className="node ai-hover obj" data-tooltip={`${o.detail}\nDuplo clique: ver DDL`}
                                           onDoubleClick={() => showDdl(p.id, s, o.name, o.kind)}
                                           onContextMenu={(e) => objectMenu(e, p.id, s, o.name, o.kind)}>
                                           <span className="caret" />

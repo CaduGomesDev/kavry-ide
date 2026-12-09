@@ -1,6 +1,22 @@
 /** Histórico de versões exibido em Preferências → Versões. A mais recente primeiro. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: "0.2.15",
+    date: "2026-12-09",
+    notes: [
+      "Diálogos de diagramas, confirmações e senhas agora seguem o tema do Kavry.",
+      "Dicas, caixas de seleção e controle de opacidade com aparência personalizada.",
+    ],
+  },
+  {
+    version: "0.2.14",
+    date: "2026-12-09",
+    notes: [
+      "Biblioteca de queries: o histórico abre num popup com busca, queries salvas e filtro de falhas.",
+      "Listas de seleção no tema do Kavry em todo o app; o plano de execução foi para o botão direito do editor (Ctrl+E).",
+    ],
+  },
+  {
     version: "0.2.13",
     date: "2026-12-09",
     notes: [

@@ -40,7 +40,7 @@ export function AppFooter({ children }: { children: ReactNode }) {
           <span aria-hidden="true">{hours}h{minutes ? ` ${minutes}min` : ""}</span>
           <span aria-hidden="true">⟵┼┼⟶</span>
         </span>
-        <span title="Horário UTC calculado pelo relógio do dispositivo">
+        <span data-tooltip="Horário UTC calculado pelo relógio do dispositivo">
           Servidor <time>{utcClock.format(now)}</time> UTC
         </span>
       </div>

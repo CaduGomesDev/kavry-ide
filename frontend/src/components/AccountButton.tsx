@@ -1,3 +1,4 @@
+import { appDialog } from "./AppDialog";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { loadSession, Session, SWITCH_KEY } from "../session";
@@ -31,12 +32,12 @@ export function AccountButton({ connectionCount, onSettings }: Props) {
 
   async function logout() {
     const gh = session.github ? " O gh CLI também será desconectado." : "";
-    if (!confirm(`Sair da conta neste computador?${gh}`)) return;
+    if (!(await appDialog.confirm(`Sair da conta neste computador?${gh}`))) return;
     try {
       if (session.google) await api.googleLogout();
       if (session.github) await api.githubLogout();
     } catch (e) {
-      alert(String(e));
+      await appDialog.notice(String(e));
     }
     window.location.reload(); // back to the login screen
   }
@@ -49,7 +50,7 @@ export function AccountButton({ connectionCount, onSettings }: Props) {
       <IconButton label="Configurações" icon="settings" size={18} onClick={onSettings} />
       <IconButton
         label="Minha conta"
-        title={label}
+        data-tooltip={label}
         className={open ? "is-open" : ""}
         onClick={() => { refresh(); setOpen(true); }}
       >

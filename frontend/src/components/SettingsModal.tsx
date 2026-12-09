@@ -202,7 +202,7 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
       control: (
         <div className="launchers">
           {launchers.map((l) => (
-            <button key={l.label} className="ai-hover" title={l.title} onClick={() => { onClose(); l.run(); }}>
+            <button key={l.label} className="ai-hover" data-tooltip={l.title} onClick={() => { onClose(); l.run(); }}>
               <AnimatedIcon name="terminal" size={15} />{l.label}
             </button>
           ))}

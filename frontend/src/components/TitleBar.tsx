@@ -53,7 +53,7 @@ export function TitleBar({ theme, light, onTheme, onSearch, onShortcuts, account
 
       <span className="tb-drag" data-tauri-drag-region />
 
-      <button className="tb-search ai-hover" onClick={onSearch} title="Buscar ações e conexões (Ctrl+K)">
+      <button className="tb-search ai-hover" onClick={onSearch} data-tooltip="Buscar ações e conexões (Ctrl+K)">
         <AnimatedIcon name="search" size={17} />
         <span>Buscar</span>
       </button>

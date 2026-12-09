@@ -1,3 +1,4 @@
+import { appDialog } from "./components/AppDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DockviewApi,
@@ -125,14 +126,14 @@ export default function App() {
     const profile = profiles.find((p) => p.id === id);
     let password: string | undefined;
     if (profile && profile.savePassword === false) {
-      const typed = window.prompt(`Senha para ${profile.user}@${profile.host}:`);
+      const typed = await appDialog.password(`Senha para ${profile.user}@${profile.host}:`);
       if (typed === null) return false;
       password = typed;
     }
     let sshSecret: string | undefined;
     if (profile?.ssh?.enabled && !profile.ssh.saveSecret) {
       const what = profile.ssh.auth === "key" ? "Senha da chave SSH" : `Senha SSH de ${profile.ssh.user}@${profile.ssh.host}`;
-      const typed = window.prompt(`${what}:`);
+      const typed = await appDialog.password(`${what}:`);
       if (typed === null) return false;
       sshSecret = typed;
     }
@@ -277,7 +278,7 @@ export default function App() {
   }
 
   async function newDiagram() {
-    const title = window.prompt("Nome do diagrama:", "Novo diagrama");
+    const title = await appDialog.text("Nome do diagrama:", "Novo diagrama");
     if (title === null) return;
     try {
       const d = await api.diagramCreate(title.trim() || "Novo diagrama");
@@ -362,7 +363,7 @@ export default function App() {
   }
 
   async function remove(p: Profile) {
-    if (!confirm(`Excluir a conexão "${p.name}"?`)) return;
+    if (!(await appDialog.confirm(`Excluir a conexão "${p.name}"?`))) return;
     await disconnect(p.id);
     await api.deleteProfile(p.id);
     if (activeId === p.id) setActiveId(null);
@@ -466,8 +467,8 @@ export default function App() {
             />
           </div>
           <AppFooter>
-            {status && <span className="app-footer-status" role="status" title={status}>{status}</span>}
-            {mcp && <span title={mcp.error ?? mcp.url}>{mcp.error ? "MCP: erro" : "MCP ativo"}</span>}
+            {status && <span className="app-footer-status" role="status" data-tooltip={status}>{status}</span>}
+            {mcp && <span data-tooltip={mcp.error ?? mcp.url}>{mcp.error ? "MCP: erro" : "MCP ativo"}</span>}
           </AppFooter>
         </main>
 

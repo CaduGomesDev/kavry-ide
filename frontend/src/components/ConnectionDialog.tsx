@@ -3,6 +3,7 @@ import { api, defaultSsh, Profile, SshConfig } from "../api";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
 import { DbIcon } from "./DbIcons";
+import { Select } from "./Select";
 
 const empty: Profile = {
   id: "",
@@ -166,11 +167,10 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
               <label htmlFor="cd-name">Nome da conexão:</label>
               <input id="cd-name" autoFocus value={p.name} onChange={(e) => set("name", e.target.value)} placeholder={`${p.user}@${p.host}/${p.database}`} />
               <label htmlFor="connection-environment">Ambiente:</label>
-              <select
+              <Select
                 id="connection-environment"
                 value={p.production ? "prod" : p.local ? "local" : "none"}
-                onChange={(e) => {
-                  const environment = e.target.value;
+                onChange={(environment) => {
                   setP((prev) => ({
                     ...prev,
                     production: environment === "prod",
@@ -178,11 +178,12 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
                     local: environment === "local",
                   }));
                 }}
-              >
-                <option value="none">Nenhum</option>
-                <option value="local">Local (Dev)</option>
-                <option value="prod">Produção (Prod)</option>
-              </select>
+                options={[
+                  { value: "none", label: "Nenhum" },
+                  { value: "local", label: "Local (Dev)" },
+                  { value: "prod", label: "Produção (Prod)" },
+                ]}
+              />
               {p.production && <>
                 <span />
                 <label className="cd-check">
@@ -217,12 +218,12 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
           {tab === "advanced" && (
             <div className="cd-form">
               <label htmlFor="cd-ssl">SSL:</label>
-              <select id="cd-ssl" value={p.sslMode || "prefer"} onChange={(e) => set("sslMode", e.target.value)}>
-                <option value="prefer">Preferir (usa SSL se o servidor oferecer)</option>
-                <option value="require">Exigir (criptografa, sem checar certificado)</option>
-                <option value="verify-full">Exigir e verificar certificado</option>
-                <option value="disable">Desativado</option>
-              </select>
+              <Select id="cd-ssl" value={p.sslMode || "prefer"} onChange={(v) => set("sslMode", v)} options={[
+                { value: "prefer", label: "Preferir (usa SSL se o servidor oferecer)" },
+                { value: "require", label: "Exigir (criptografa, sem checar certificado)" },
+                { value: "verify-full", label: "Exigir e verificar certificado" },
+                { value: "disable", label: "Desativado" },
+              ]} />
               <span />
               <p className="muted cd-hint">Supabase, Neon, RDS e Azure exigem SSL: use "Exigir" ou "Exigir e verificar".</p>
             </div>
@@ -272,7 +273,7 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
                 <div className="cd-hostkey">
                   {p.ssh.hostKey ? (
                     <>
-                      <code title={p.ssh.hostKey}>{p.ssh.hostKey}</code>
+                      <code data-tooltip={p.ssh.hostKey}>{p.ssh.hostKey}</code>
                       <button type="button" onClick={() => setSsh("hostKey", "")}>Esquecer</button>
                     </>
                   ) : (

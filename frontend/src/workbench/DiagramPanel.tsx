@@ -1,3 +1,4 @@
+import { appDialog } from "../components/AppDialog";
 import { useEffect, useRef, useState } from "react";
 import { IDockviewPanelProps } from "dockview-react";
 import { listen } from "@tauri-apps/api/event";
@@ -5,6 +6,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { api, Diagram, DiagramColor, DiagramEdge, DiagramNode, DiagramShape } from "../api";
 import { AnimatedIcon } from "../components/AnimatedIcon";
 import { IconButton } from "../components/IconButton";
+import { Select } from "../components/Select";
 
 export interface DiagramParams {
   id: string;
@@ -274,7 +276,7 @@ export function DiagramPanel({ api: panel, params }: IDockviewPanelProps<Diagram
   }
 
   async function deleteDiagram() {
-    if (!diagram || !confirm(`Excluir o diagrama "${diagram.title}"?`)) return;
+    if (!diagram || !(await appDialog.confirm(`Excluir o diagrama "${diagram.title}"?`))) return;
     window.clearTimeout(saveTimer.current);
     saveTimer.current = undefined;
     await api.diagramDelete(id).catch((e) => setError(String(e)));
@@ -298,26 +300,22 @@ export function DiagramPanel({ api: panel, params }: IDockviewPanelProps<Diagram
         <button className="ai-hover" onClick={() => addNode()}><AnimatedIcon name="plus" size={14} />Caixa</button>
         {selNode && (
           <>
-            <select value={selNode.shape} aria-label="Forma" onChange={(e) => updateNode(selNode.id, { shape: e.target.value as DiagramShape })}>
-              {SHAPES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-            <select value={selNode.color} aria-label="Cor" onChange={(e) => updateNode(selNode.id, { color: e.target.value as DiagramColor })}>
-              {Object.entries(COLORS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
-            </select>
+            <Select<DiagramShape> value={selNode.shape} aria-label="Forma" onChange={(shape) => updateNode(selNode.id, { shape })}
+              options={SHAPES.map((s) => ({ value: s.id, label: s.label }))} />
+            <Select<DiagramColor> value={selNode.color} aria-label="Cor" onChange={(color) => updateNode(selNode.id, { color })}
+              options={(Object.entries(COLORS) as [DiagramColor, (typeof COLORS)[DiagramColor]][]).map(([k, c]) => ({
+                value: k, text: c.label,
+                label: <span className="dg-swatch-opt"><i style={{ background: c.fill, borderColor: c.stroke }} />{c.label}</span>,
+              }))} />
           </>
         )}
         {selEdge && (
           <>
-            <select value={selEdge.style} aria-label="Traço" onChange={(e) => updateEdge(selEdge.id, { style: e.target.value as DiagramEdge["style"] })}>
-              <option value="solid">Contínua</option>
-              <option value="dashed">Tracejada</option>
-            </select>
-            <select value={selEdge.arrow} aria-label="Seta" onChange={(e) => updateEdge(selEdge.id, { arrow: e.target.value as DiagramEdge["arrow"] })}>
-              <option value="end">Seta no fim</option>
-              <option value="both">Seta dupla</option>
-              <option value="none">Sem seta</option>
-            </select>
-            <button onClick={() => { const l = prompt("Texto da seta:", selEdge.label); if (l !== null) updateEdge(selEdge.id, { label: l }); }}>Texto</button>
+            <Select<DiagramEdge["style"]> value={selEdge.style} aria-label="Traço" onChange={(style) => updateEdge(selEdge.id, { style })}
+              options={[{ value: "solid", label: "Contínua" }, { value: "dashed", label: "Tracejada" }]} />
+            <Select<DiagramEdge["arrow"]> value={selEdge.arrow} aria-label="Seta" onChange={(arrow) => updateEdge(selEdge.id, { arrow })}
+              options={[{ value: "end", label: "Seta no fim" }, { value: "both", label: "Seta dupla" }, { value: "none", label: "Sem seta" }]} />
+            <button onClick={async () => { const l = await appDialog.text("Texto da seta:", selEdge.label); if (l !== null) updateEdge(selEdge.id, { label: l }); }}>Texto</button>
           </>
         )}
         {sel && <IconButton label="Excluir seleção (Delete)" icon="trash" onClick={removeSelected} />}
@@ -356,7 +354,7 @@ export function DiagramPanel({ api: panel, params }: IDockviewPanelProps<Diagram
               const on = sel?.kind === "edge" && sel.id === e.id;
               return (
                 <g key={e.id} onMouseDown={(ev) => { ev.stopPropagation(); setSel({ kind: "edge", id: e.id }); }}
-                  onDoubleClick={(ev) => { ev.stopPropagation(); const l = prompt("Texto da seta:", e.label); if (l !== null) updateEdge(e.id, { label: l }); }}>
+                  onDoubleClick={async (ev) => { ev.stopPropagation(); const l = await appDialog.text("Texto da seta:", e.label); if (l !== null) updateEdge(e.id, { label: l }); }}>
                   <path d={g.d} className="dg-edge-hit" />
                   <path d={g.d} className={`dg-edge ${on ? "sel" : ""}`} strokeDasharray={e.style === "dashed" ? "6 5" : undefined}
                     markerEnd={e.arrow !== "none" ? marker : undefined} markerStart={e.arrow === "both" ? marker : undefined} />
@@ -408,9 +406,7 @@ export function DiagramPanel({ api: panel, params }: IDockviewPanelProps<Diagram
                   )}
                   {on && editing !== n.id && (
                     <circle className="dg-handle" cx={n.w} cy={n.h / 2} r={7}
-                      onMouseDown={(e) => { e.stopPropagation(); drag.current = { kind: "link", from: n.id }; setLinkTo(toWorld(e.clientX, e.clientY)); }}>
-                      <title>Arraste até outra caixa para ligar</title>
-                    </circle>
+                      onMouseDown={(e) => { e.stopPropagation(); drag.current = { kind: "link", from: n.id }; setLinkTo(toWorld(e.clientX, e.clientY)); }} data-tooltip="Arraste até outra caixa para ligar" />
                   )}
                 </g>
               );
