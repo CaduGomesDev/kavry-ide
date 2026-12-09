@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kavry IDE</title>
-<meta name="description" content="IDE de banco de dados gratuita para Windows com Claude Code integrado. Consultas, edição de dados e estrutura para PostgreSQL, MySQL e SQL Server, num app só.">
+<meta name="description" content="IDE de banco de dados gratuita para Windows com Claude Code integrado. Consultas, edição de dados e estrutura para PostgreSQL, num app só.">
 <link rel="canonical" href="https://ide.kavry.com.br/">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#9F1239">
@@ -13,15 +13,15 @@
 <meta property="og:site_name" content="Kavry">
 <meta property="og:url" content="https://ide.kavry.com.br/">
 <meta property="og:title" content="Kavry — A IDE de banco de dados com IA">
-<meta property="og:description" content="PostgreSQL, MySQL e SQL Server num app só, com o Claude Code integrado. Grátis para Windows.">
+<meta property="og:description" content="PostgreSQL com o Claude Code integrado. Grátis para Windows.">
 <meta property="og:image" content="https://ide.kavry.com.br/og.png?v=13">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Kavry — A IDE de banco de dados com IA">
-<meta name="twitter:description" content="PostgreSQL, MySQL e SQL Server num app só, com o Claude Code integrado.">
+<meta name="twitter:description" content="PostgreSQL com o Claude Code integrado.">
 <meta name="twitter:image" content="https://ide.kavry.com.br/og.png?v=13">
 <link rel="apple-touch-icon" href="og-icon.png?v=13">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kavry IDE","applicationCategory":"DeveloperApplication","operatingSystem":"Windows 10, Windows 11","description":"IDE de banco de dados com Claude Code integrado para PostgreSQL, MySQL e SQL Server.","url":"https://ide.kavry.com.br/","downloadUrl":"https://ide.kavry.com.br/kavry-setup.exe","inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"publisher":{"@type":"Organization","name":"Kavry Tools","url":"https://github.com/Kavry-Tools","logo":"https://ide.kavry.com.br/kavry-simbolo.svg?v=13"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Kavry IDE","applicationCategory":"DeveloperApplication","operatingSystem":"Windows 10, Windows 11","description":"IDE de banco de dados com Claude Code integrado para PostgreSQL.","url":"https://ide.kavry.com.br/","downloadUrl":"https://ide.kavry.com.br/kavry-setup.exe","inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"publisher":{"@type":"Organization","name":"Kavry Tools","url":"https://github.com/Kavry-Tools","logo":"https://ide.kavry.com.br/kavry-simbolo.svg?v=13"}}</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=13">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -220,7 +220,7 @@ html{scroll-behavior:smooth;scroll-padding-top:71px}
   <div class="frame hero">
     <div class="label">IDE de banco de dados · com IA</div>
     <h1>Seu banco de dados, numa ferramenta só.</h1>
-    <p>Consultas, edição de dados, estrutura e o Claude Code integrado. Para PostgreSQL, MySQL e SQL Server.</p>
+    <p>Consultas, edição de dados, estrutura e o Claude Code integrado. Para PostgreSQL.</p>
     
 
     <div class="pilha-wrap" aria-hidden="true">
@@ -235,9 +235,7 @@ html{scroll-behavior:smooth;scroll-padding-top:71px}
       </div>
       <div class="rot r1"><b class="on">Kavry</b><i></i><small>tudo num app</small></div>
       <div class="rot r2"><b>PostgreSQL</b><i></i></div>
-      <div class="rot r3"><b>SQL Server</b><i></i></div>
       <div class="rot r4"><b>Claude Code</b><i></i></div>
-      <div class="rot r5"><b>MySQL</b><i></i></div>
     </div>
   </div>
 </section>
@@ -280,14 +278,12 @@ html{scroll-behavior:smooth;scroll-padding-top:71px}
   <div class="frame">
     <div class="oss-head label">Bancos e recursos</div>
     <div class="cell-top oss-intro">
-      <h2>Feito para os bancos<br>que você já usa</h2>
+      <h2>Feito para quem<br>vive no PostgreSQL</h2>
       <p>Conecte direto ou por túnel SSH. Cada conexão mostra se é Dev ou PROD, para você saber sempre onde está mexendo.</p>
     </div>
     <div class="cell-top oss">
       <nav class="oss-nav" id="ossnav">
         <a href="#b-pg" class="on"><i></i>PostgreSQL</a>
-        <a href="#b-my"><i></i>MySQL</a>
-        <a href="#b-ms"><i></i>SQL Server</a>
         <a href="#b-ia"><i></i>Claude Code</a>
       </nav>
       <div>
@@ -300,24 +296,6 @@ html{scroll-behavior:smooth;scroll-padding-top:71px}
 <span class="k">GROUP BY</span> 1 <span class="k">ORDER BY</span> 2 <span class="k">DESC LIMIT</span> <span class="n">3</span>;
 
 <span class="ok">✓</span> <span class="c">3 linhas em 12 ms</span></pre></div>
-        </div>
-        <div class="linha" id="b-my">
-          <div class="txt"><span class="label">MySQL</span><h3>Do SELECT rápido ao ALTER TABLE</h3><p>Autocompletar com tabelas e colunas, formatação de SQL e várias abas abertas ao mesmo tempo.</p><a class="btn" data-dl href="kavry-setup.exe">Baixar o Kavry</a><div class="meta"><span>autocompletar</span><span>várias abas</span></div></div>
-          <div class="painel g2"><pre><span class="k">ALTER TABLE</span> produtos
-  <span class="k">ADD COLUMN</span> estoque_min <span class="k">INT</span> <span class="k">NOT NULL DEFAULT</span> <span class="n">5</span>,
-  <span class="k">ADD INDEX</span> idx_categoria (categoria_id);
-
-<span class="ok">✓</span> <span class="c">estrutura atualizada</span>
-<span class="c">  produtos · 12 colunas · 3 índices</span></pre></div>
-        </div>
-        <div class="linha" id="b-ms">
-          <div class="txt"><span class="label">SQL Server</span><h3>Estrutura e relações à vista</h3><p>Crie e altere colunas, índices e chaves sem escrever DDL na mão, e veja as relações no diagrama ER.</p><a class="btn" data-dl href="kavry-setup.exe">Baixar o Kavry</a><div class="meta"><span>diagrama ER</span><span>exportar SVG</span></div></div>
-          <div class="painel g3"><pre><span class="c">-- diagrama: loja</span>
-clientes   <span class="c">1 ──── n</span>  pedidos
-pedidos    <span class="c">n ──── n</span>  produtos
-produtos   <span class="c">n ──── 1</span>  categorias
-
-<span class="ok">✓</span> <span class="c">4 tabelas · 3 relações</span></pre></div>
         </div>
         <div class="linha" id="b-ia">
           <div class="txt"><span class="label">Claude Code</span><h3>Peça em português, revise o SQL</h3><p>A IA vê as conexões e o schema, roda consultas de leitura e pede a sua aprovação antes de qualquer alteração.</p><a class="btn" data-dl href="kavry-setup.exe">Baixar o Kavry</a><div class="meta"><span>leitura livre</span><span>escrita com <b>aprovação</b></span></div></div>
@@ -353,7 +331,7 @@ produtos   <span class="c">n ──── 1</span>  categorias
     <footer>
       <div class="cols">
         <div><h4>PRODUTO</h4><ul><li><a href="#produto">Kavry IDE</a></li><li><a data-dl href="kavry-setup.exe">Download</a></li></ul></div>
-        <div><h4>BANCOS</h4><ul><li><a href="#b-pg">PostgreSQL</a></li><li><a href="#b-my">MySQL</a></li><li><a href="#b-ms">SQL Server</a></li></ul></div>
+        <div><h4>BANCOS</h4><ul><li><a href="#b-pg">PostgreSQL</a></li></ul></div>
         <div><h4>RECURSOS</h4><ul><li><a href="#b-ia">Claude Code</a></li></ul></div>
         <div><h4>LEGAL</h4><ul><li><a href="termos.html">Termos de uso</a></li><li><a href="privacidade.html">Privacidade</a></li></ul></div>
         <div class="dir"><h4>KAVRY TOOLS</h4><ul><li><a href="https://github.com/Kavry-Tools" rel="noopener">GitHub</a></li></ul></div>

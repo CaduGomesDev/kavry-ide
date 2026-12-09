@@ -37,7 +37,7 @@ function AppPreview() {
       <div className="lp-app">
         <aside className="lp-side">
           <b className="lp-side-brand"><img src="/kavry.svg" alt="" />kavry</b>
-          {[["prod-postgres", true], ["staging-mysql", false], ["analytics", false]].map(([n, on]) => (
+          {[["prod-postgres", true], ["staging-postgres", false], ["analytics", false]].map(([n, on]) => (
             <span key={n as string} className={on ? "lp-conn on" : "lp-conn"}><i />{n as string}</span>
           ))}
           <small>TABELAS</small>

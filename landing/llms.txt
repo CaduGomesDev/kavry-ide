@@ -1,6 +1,6 @@
 # Kavry IDE
 
-> Kavry is a free Windows desktop IDE for databases (PostgreSQL, MySQL, SQL Server) with Claude Code integrated. Queries, data editing, schema/structure editing and an ER diagram in one app. Site in Brazilian Portuguese.
+> Kavry is a free Windows desktop IDE for PostgreSQL databases with Claude Code integrated. Queries, data editing, schema/structure editing and an ER diagram in one app. Site in Brazilian Portuguese.
 
 - Download (Windows installer): https://ide.kavry.com.br/kavry-setup.exe
 - Data stays on the user's machine: the app connects directly to the database; saved passwords go to the OS credential vault; no telemetry.

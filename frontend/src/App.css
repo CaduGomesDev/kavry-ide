@@ -964,10 +964,4 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 
 
 /* escolha do banco na nova conexão */
-.cd-engines { display: flex; gap: 10px; justify-content: center; padding: 18px 0 4px; }
-.cd-engines button { position: relative; width: 132px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); }
-.cd-engines button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.cd-engines button:disabled { cursor: default; opacity: 1; }
-.cd-engines button:disabled svg, .cd-engines button:disabled span { opacity: .45; filter: grayscale(.6); }
-.cd-engines small { position: absolute; top: 6px; right: 6px; font-size: 10px; padding: 1px 6px; border-radius: 10px; background: var(--bg3); color: var(--muted); }
 .cd-switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }

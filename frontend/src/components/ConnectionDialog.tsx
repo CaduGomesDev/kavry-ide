@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, defaultSsh, Profile, SshConfig } from "../api";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
-import { DbIcon, DB_ENGINES } from "./DbIcons";
+import { DbIcon } from "./DbIcons";
 
 const empty: Profile = {
   id: "",
@@ -140,18 +140,6 @@ export function ConnectionDialog({ initial, defaultProduction = false, onClose, 
         </nav>
 
         <div className="cd-body">
-          {!editing && (
-            <div className="cd-engines" role="radiogroup" aria-label="Banco de dados">
-              {DB_ENGINES.map((e) => (
-                <button key={e.id} type="button" role="radio" aria-checked={e.id === "postgres"} disabled={!e.ready}
-                  className={e.id === "postgres" ? "active" : ""} title={e.ready ? e.label : `${e.label}: em breve`}>
-                  <DbIcon engine={e.id} />
-                  <span>{e.label}</span>
-                  {!e.ready && <small>em breve</small>}
-                </button>
-              ))}
-            </div>
-          )}
           <div className={`cd-diagram ${status}`} aria-live="polite">
             <div className="cd-node">
               <img src="/kavry.svg" alt="" />

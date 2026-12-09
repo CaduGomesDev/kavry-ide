@@ -1,6 +1,11 @@
 /** Histórico de versões exibido em Preferências → Versões. A mais recente primeiro. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: "0.2.12",
+    date: "2026-12-09",
+    notes: ["O Kavry agora é focado só no PostgreSQL."],
+  },
+  {
     version: "0.2.11",
     date: "2026-12-08",
     notes: ["Nova logo: K bordô no app, no ícone e no instalador."],
@@ -18,7 +23,7 @@ export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
     version: "0.2.8",
     date: "2026-12-07",
-    notes: ["Nova conexão: escolha do banco com ícones (MySQL e SQL Server em breve).", "Túnel SSH com botão de ligar/desligar.", "Senhas sempre salvas no cofre do sistema."],
+    notes: ["Túnel SSH com botão de ligar/desligar.", "Senhas sempre salvas no cofre do sistema."],
   },
   {
     version: "0.2.7",
