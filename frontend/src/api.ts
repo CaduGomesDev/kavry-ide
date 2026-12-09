@@ -126,11 +126,56 @@ export interface McpInfo {
 
 export interface McpUiRequest {
   reqId: string;
-  action: "openQuery" | "getEditor" | "confirm" | "setActive";
+  action: "openQuery" | "getEditor" | "confirm" | "setActive" | "activeDiagram";
   args: Record<string, unknown>;
 }
 
+export type DiagramShape = "rect" | "round" | "ellipse" | "diamond" | "cylinder" | "note" | "text";
+export type DiagramColor = "default" | "accent" | "blue" | "green" | "yellow" | "red" | "purple" | "gray";
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  shape: DiagramShape;
+  color: DiagramColor;
+}
+
+export interface DiagramEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  style: "solid" | "dashed";
+  arrow: "end" | "both" | "none";
+}
+
+export interface Diagram {
+  id: string;
+  title: string;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+  updatedAt: number;
+}
+
+export interface DiagramSummary {
+  id: string;
+  title: string;
+  nodes: number;
+  edges: number;
+  updatedAt: number;
+}
+
 export const api = {
+  diagramList: () => invoke<DiagramSummary[]>("diagram_list"),
+  diagramGet: (id: string) => invoke<Diagram>("diagram_get", { id }),
+  diagramSave: (diagram: Diagram) => invoke<Diagram>("diagram_save", { diagram }),
+  diagramCreate: (title: string) => invoke<Diagram>("diagram_create", { title }),
+  diagramDelete: (id: string) => invoke<void>("diagram_delete", { id }),
+
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   mcpReply: (reqId: string, result?: unknown, error?: string) =>
     invoke<void>("mcp_ui_reply", { reqId, result: result ?? null, error: error ?? null }),
@@ -184,8 +229,8 @@ export const api = {
   backupDatabase: (id: string, schemas: string[], path: string, withData: boolean) =>
     invoke<{ tables: number; rows: number; bytes: number }>("backup_database", { id, schemas, path, withData }),
   restoreDatabase: (id: string, path: string) => invoke<number>("restore_database", { id, path }),
-  runQuery: (id: string, sql: string) =>
-    invoke<QueryResult[]>("run_query", { id, sql }),
+  runQuery: (id: string, sql: string, maxRows?: number) =>
+    invoke<QueryResult[]>("run_query", { id, sql, maxRows: maxRows ?? null }),
 
   ptySpawn: (program: string, args: string[], cols: number, rows: number, cwd?: string) =>
     invoke<string>("pty_spawn", { program, args, cwd: cwd ?? null, cols, rows }),

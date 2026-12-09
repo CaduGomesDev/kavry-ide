@@ -26,6 +26,8 @@ interface Props {
   onDiagram: (id: string, schema: string) => void;
   onMonitor: (id: string) => void;
   onCompare: (id: string, schema: string) => void;
+  /** Opens the list of free-form diagrams (shared with MCP agents). */
+  onDiagrams: () => void;
 }
 
 const OBJECT_GROUPS: { kind: string; label: string; icon: string }[] = [
@@ -165,7 +167,10 @@ export function Sidebar(props: Props) {
     <aside className="sidebar">
       <div className="sidebar-head">
         <span>Conexões <span className="connection-count">{profiles.length}</span></span>
-        <IconButton label="Nova conexão" icon="plus" size={16} onClick={props.onNew} />
+        <span className="sidebar-head-actions">
+          <IconButton label="Diagramas" icon="diagram" size={16} onClick={props.onDiagrams} />
+          <IconButton label="Nova conexão" icon="plus" size={16} onClick={props.onNew} />
+        </span>
       </div>
       <div className="connection-controls">
         <label className="connection-search">

@@ -408,9 +408,13 @@ pub async fn run_query(
     settings: State<'_, SettingsState>,
     id: String,
     sql: String,
+    max_rows: Option<usize>,
 ) -> Result<Vec<QueryResult>, String> {
     let c = client(&state, &id).await?;
-    let max_rows = settings::current(&app, &settings).editor.max_rows;
+    // A query tab can pick its own limit; otherwise the one in Preferences.
+    let max_rows = max_rows
+        .map(|n| n.clamp(1, 1_000_000))
+        .unwrap_or_else(|| settings::current(&app, &settings).editor.max_rows);
     execute(&app, &c, &id, &sql, max_rows, false).await
 }
 

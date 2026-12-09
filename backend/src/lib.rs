@@ -2,6 +2,7 @@ mod account;
 mod backup;
 mod db;
 mod design;
+mod diagrams;
 mod er;
 mod files;
 mod google;
@@ -64,6 +65,11 @@ pub fn run() {
             google::google_account,
             google::google_login,
             google::google_logout,
+            diagrams::diagram_list,
+            diagrams::diagram_get,
+            diagrams::diagram_save,
+            diagrams::diagram_create,
+            diagrams::diagram_delete,
             mcp::mcp_info,
             mcp::mcp_ui_reply,
             mcp::mcp_set_active,

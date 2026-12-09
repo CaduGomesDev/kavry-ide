@@ -29,6 +29,8 @@ import { ErPanel, ErParams, OPEN_TABLE_EVENT } from "./workbench/ErPanel";
 import { DesignerPanel, DesignerParams } from "./workbench/DesignerPanel";
 import { TablePanel, TableParams } from "./workbench/TablePanel";
 import { TerminalPanel, TerminalParams } from "./workbench/TerminalPanel";
+import { DIAGRAM_CHANGED, DiagramPanel, DiagramParams } from "./workbench/DiagramPanel";
+import { DiagramSummary } from "./api";
 import { disposeTerminal } from "./workbench/terminalStore";
 import "./App.css";
 
@@ -42,6 +44,7 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps<any
   monitor: MonitorPanel,
   compare: ComparePanel,
   terminal: TerminalPanel,
+  diagram: DiagramPanel,
 };
 
 // Used only before settings load, so hooks run in a stable order.
@@ -65,7 +68,8 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem("kavry.sidebar")) || 280);
   const dock = useRef<DockviewApi | null>(null);
   const [mcp, setMcp] = useState<McpInfo | null>(null);
-  const [palette, setPalette] = useState(false);
+  const [palette, setPalette] = useState<false | "all" | "diagrams">(false);
+  const [diagrams, setDiagrams] = useState<DiagramSummary[]>([]);
   const [shortcuts, setShortcuts] = useState(false);
   const [agentConfirm, setAgentConfirm] = useState<{ reqId: string; request: AgentConfirmRequest } | null>(null);
 
@@ -109,7 +113,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ",") { e.preventDefault(); setShowSettings((v) => !v); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => !v); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((v) => (v ? false : "all")); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -242,6 +246,13 @@ export default function App() {
             connection: active ? { id: active.id, name: active.name, production: active.production } : null,
           });
         }
+        case "activeDiagram": {
+          const d = dock.current;
+          const panel = d?.activePanel?.id.startsWith("diagram-")
+            ? d.activePanel
+            : [...(d?.panels ?? [])].reverse().find((p) => p.id.startsWith("diagram-"));
+          return void api.mcpReply(r.reqId, { id: (panel?.params as DiagramParams | undefined)?.id ?? null });
+        }
         case "confirm":
           setAgentConfirm({ reqId: r.reqId, request: a as unknown as AgentConfirmRequest });
           return;
@@ -253,6 +264,35 @@ export default function App() {
   };
   useEffect(() => {
     const un = listen<McpUiRequest>("mcp://ui-request", (e) => mcpHandler.current(e.payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+
+  // ---- diagrams: drawn by the user and by agents through MCP -------------
+  function openDiagramBoard(id: string, title = "Diagrama") {
+    const d = dock.current;
+    if (!d) return;
+    const existing = d.getPanel(`diagram-${id}`);
+    if (existing) return existing.api.setActive();
+    d.addPanel<DiagramParams>({ id: `diagram-${id}`, component: "diagram", title, params: { id } });
+  }
+
+  async function newDiagram() {
+    const title = window.prompt("Nome do diagrama:", "Novo diagrama");
+    if (title === null) return;
+    try {
+      const d = await api.diagramCreate(title.trim() || "Novo diagrama");
+      openDiagramBoard(d.id, d.title);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  const refreshDiagrams = () => api.diagramList().then(setDiagrams).catch(() => {});
+  useEffect(() => { if (palette) refreshDiagrams(); }, [palette]);
+  useEffect(() => {
+    const un = listen<{ id: string; open?: boolean }>(DIAGRAM_CHANGED, (e) => {
+      if (e.payload.open) openDiagramBoard(e.payload.id);
+    });
     return () => { un.then((f) => f()); };
   }, []);
 
@@ -353,6 +393,14 @@ export default function App() {
     api.saveSettings(next).catch((e) => setError(String(e)));
   }
 
+  const diagramCommands: Command[] = [
+    { id: "dg-new", group: "Diagrama", label: "Novo diagrama", run: newDiagram },
+    ...diagrams.map((d) => ({
+      id: `dg-${d.id}`, group: "Diagrama", label: d.title, hint: `${d.nodes} caixa(s)`,
+      run: () => openDiagramBoard(d.id, d.title),
+    })),
+  ];
+
   const commands: Command[] = [
     { id: "q", group: "Ação", label: "Nova Query", run: () => openQuery() },
     { id: "cc", group: "Agente", label: "Abrir Claude Code", run: launchClaude },
@@ -360,6 +408,7 @@ export default function App() {
     { id: "gh", group: "Agente", label: "Abrir terminal GitHub (gh)", run: () => openTerminal("GitHub", agents.shell) },
     { id: "sh", group: "Agente", label: "Abrir shell", run: () => openTerminal("Shell", agents.shell) },
     { id: "nc", group: "Ação", label: "Nova conexão", run: () => setDialog({}) },
+    ...diagramCommands,
     { id: "pr", group: "Ação", label: "Preferências", hint: "Ctrl+,", run: () => setShowSettings(true) },
     { id: "kb", group: "Ajuda", label: "Atalhos de teclado", run: () => setShortcuts(true) },
     ...(["system", "ocre", "siena", "umbra"] as ThemeChoice[]).map((t) => ({
@@ -378,7 +427,7 @@ export default function App() {
         theme={themeChoice(settings.appearance.theme)}
         light={theme.light}
         onTheme={setTheme}
-        onSearch={() => setPalette(true)}
+        onSearch={() => setPalette("all")}
         onShortcuts={() => setShortcuts(true)}
         account={<AccountButton connectionCount={profiles.length} onSettings={() => setShowSettings(true)} />}
       />
@@ -400,6 +449,7 @@ export default function App() {
           onDiagram={openDiagram}
           onMonitor={openMonitor}
           onCompare={openCompare}
+          onDiagrams={() => setPalette("diagrams")}
         />
         <div className="vsplit" onMouseDown={resizeSidebar} />
 
@@ -435,7 +485,7 @@ export default function App() {
             onAnswer={(approved) => { api.mcpReply(agentConfirm.reqId, { approved }); setAgentConfirm(null); }}
           />
         )}
-        {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+        {palette && <CommandPalette commands={palette === "diagrams" ? diagramCommands : commands} onClose={() => setPalette(false)} />}
         {shortcuts && <ShortcutsModal onClose={() => setShortcuts(false)} />}
         {showSettings && (
           <SettingsModal

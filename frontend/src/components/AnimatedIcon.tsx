@@ -5,7 +5,8 @@
 export type IconName =
   | "bolt" | "table-add" | "wrench" | "server" | "plus" | "settings" | "trash" | "logout" | "edit" | "play"
   | "x" | "github" | "chevron" | "terminal" | "user" | "monitor" | "check" | "search" | "download" | "upload" | "refresh" | "copy" | "star"
-  | "moon" | "sun" | "keyboard" | "activity" | "chevron-down" | "minimize" | "maximize" | "restore";
+  | "moon" | "sun" | "keyboard" | "activity" | "chevron-down" | "minimize" | "maximize" | "restore" | "diagram"
+  | "database" | "history" | "code" | "sparkles";
 
 interface Props {
   name: IconName;
@@ -200,6 +201,37 @@ export function AnimatedIcon({ name, size = 16, className = "" }: Props) {
       return (
         <svg {...common} className={className}>
           <rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" />
+        </svg>
+      );
+    case "database": // genérica (banco)
+      return (
+        <svg {...common} className={`ai-generic ${className}`}>
+          <ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" />
+        </svg>
+      );
+    case "history": // genérica (relógio com seta)
+      return (
+        <svg {...common} className={`ai-generic ${className}`}>
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" />
+        </svg>
+      );
+    case "code": // genérica (formatar)
+      return (
+        <svg {...common} className={`ai-generic ${className}`}>
+          <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />
+        </svg>
+      );
+    case "sparkles": // genérica (plano de execução)
+      return (
+        <svg {...common} className={`ai-generic ${className}`}>
+          <path d="M12 2v4" /><path d="m16.2 7.8 2.9-2.9" /><path d="M18 12h4" /><path d="m16.2 16.2 2.9 2.9" />
+          <path d="M12 18v4" /><path d="m4.9 19.1 2.9-2.9" /><path d="M2 12h4" /><path d="m4.9 4.9 2.9 2.9" />
+        </svg>
+      );
+    case "diagram": // genérica (caixas ligadas)
+      return (
+        <svg {...common} className={`ai-generic ${className}`}>
+          <rect width="8" height="6" x="2" y="3" rx="1" /><rect width="8" height="6" x="14" y="15" rx="1" /><path d="M6 9v3a3 3 0 0 0 3 3h5" />
         </svg>
       );
     case "terminal": // genérica

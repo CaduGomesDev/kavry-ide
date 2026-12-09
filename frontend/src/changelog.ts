@@ -1,6 +1,14 @@
 /** Histórico de versões exibido em Preferências → Versões. A mais recente primeiro. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: "0.2.13",
+    date: "2026-12-09",
+    notes: [
+      "Diagramas: desenhe caixas e setas, e o Claude Code desenha junto pelo MCP.",
+      "Nova barra da query: conexão e estado à esquerda, limite de linhas por aba e botão Executar com atalho.",
+    ],
+  },
+  {
     version: "0.2.12",
     date: "2026-12-09",
     notes: ["O Kavry agora é focado só no PostgreSQL."],

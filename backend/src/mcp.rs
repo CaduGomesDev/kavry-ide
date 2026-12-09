@@ -6,6 +6,7 @@
 //! Anything that changes data goes through a confirmation dialog in the UI.
 
 use crate::db::{self, QueryResult};
+use crate::diagrams;
 use crate::profiles::{self, Profile};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -174,12 +175,33 @@ const INSTRUCTIONS: &str = "Você está conectado ao Kavry, a IDE de PostgreSQL 
 Use estas ferramentas para ver as conexões e o schema, rodar consultas de leitura, abrir abas de consulta na IDE \
 e ler o SQL que o usuário tem no editor. Sem o argumento `connection`, as ferramentas usam a conexão ativa na IDE. \
 Para mostrar SQL ao usuário, prefira abrir uma aba com open_query_tab. Comandos que alteram dados (execute_sql) \
-pedem confirmação ao usuário na IDE.";
+pedem confirmação ao usuário na IDE. \
+Para explicar visualmente (arquitetura, fluxos, modelos, planos), desenhe um diagrama com create_diagram: ele abre na IDE \
+e o usuário vê na hora. O usuário também pode desenhar e mover caixas; leia com get_diagram antes de alterar com update_diagram.";
 
 // ---------------------------------------------------------------- tools
 
 fn tools() -> Value {
     let conn = json!({ "type": "string", "description": "Nome ou id da conexão. Padrão: a conexão ativa na IDE." });
+    let diagram = json!({ "type": "string", "description": "Id ou título do diagrama (veja list_diagrams)." });
+    let direction = json!({ "type": "string", "enum": ["TB", "LR"],
+        "description": "Sentido do layout automático dos nós sem posição: TB (de cima para baixo, padrão) ou LR (da esquerda para a direita)." });
+    let node = json!({ "type": "object", "required": ["id"], "properties": {
+        "id": { "type": "string", "description": "Id estável e curto, ex.: \"api\", \"users\"." },
+        "label": { "type": "string", "description": "Texto da caixa; use \\n para quebrar linha. Padrão: o id." },
+        "shape": { "type": "string", "enum": diagrams::SHAPES,
+            "description": "rect (padrão), round (cantos arredondados), ellipse, diamond (decisão), cylinder (banco de dados), note (anotação), text (só texto)." },
+        "color": { "type": "string", "enum": diagrams::COLORS },
+        "x": { "type": "number" }, "y": { "type": "number" },
+        "w": { "type": "number", "description": "Largura (padrão: cabe o texto, mínimo 160)." },
+        "h": { "type": "number" } } });
+    let edge = json!({ "type": "object", "required": ["from", "to"], "properties": {
+        "id": { "type": "string" },
+        "from": { "type": "string", "description": "Id do nó de origem." },
+        "to": { "type": "string", "description": "Id do nó de destino." },
+        "label": { "type": "string" },
+        "style": { "type": "string", "enum": ["solid", "dashed"] },
+        "arrow": { "type": "string", "enum": ["end", "both", "none"] } } });
     json!([
         {
             "name": "list_connections",
@@ -239,6 +261,43 @@ fn tools() -> Value {
             "name": "set_active_connection",
             "description": "Troca a conexão ativa na IDE.",
             "inputSchema": { "type": "object", "required": ["connection"], "properties": { "connection": conn } }
+        },
+        {
+            "name": "list_diagrams",
+            "description": "Lista os diagramas (quadros de caixas e setas) salvos no Kavry.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "get_diagram",
+            "description": "Lê um diagrama: nós (id, texto, forma, cor, posição, tamanho) e arestas. Inclui o que o usuário desenhou ou moveu na IDE. Sem `diagram`, lê o diagrama ativo na IDE.",
+            "inputSchema": { "type": "object", "properties": { "diagram": diagram } }
+        },
+        {
+            "name": "create_diagram",
+            "description": "Cria um diagrama novo e o abre na IDE para o usuário ver. Nós sem x/y são posicionados automaticamente em camadas seguindo as setas.",
+            "inputSchema": { "type": "object", "required": ["title"], "properties": {
+                "title": { "type": "string" },
+                "nodes": { "type": "array", "items": node },
+                "edges": { "type": "array", "items": edge },
+                "direction": direction } }
+        },
+        {
+            "name": "update_diagram",
+            "description": "Altera um diagrama existente; a IDE redesenha ao vivo. Em `nodes`, id existente atualiza só os campos informados e id novo adiciona. Em `edges`, id existente substitui e sem id adiciona. Remoções acontecem antes das inclusões. Leia com get_diagram antes, para não desfazer o que o usuário mudou.",
+            "inputSchema": { "type": "object", "required": ["diagram"], "properties": {
+                "diagram": diagram,
+                "title": { "type": "string", "description": "Novo título." },
+                "nodes": { "type": "array", "items": node },
+                "edges": { "type": "array", "items": edge },
+                "remove_nodes": { "type": "array", "items": { "type": "string" }, "description": "Ids de nós a remover (as arestas ligadas saem junto)." },
+                "remove_edges": { "type": "array", "items": { "type": "string" } },
+                "direction": direction,
+                "relayout": { "type": "boolean", "description": "Reorganiza todos os nós automaticamente (descarta as posições atuais)." } } }
+        },
+        {
+            "name": "open_diagram",
+            "description": "Abre (ou traz para frente) um diagrama na IDE.",
+            "inputSchema": { "type": "object", "required": ["diagram"], "properties": { "diagram": diagram } }
         }
     ])
 }
@@ -338,6 +397,60 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, 
             let p = resolve(app, args)?;
             ui(app, "setActive", json!({ "connectionId": p.id }), Duration::from_secs(10))?;
             Ok(format!("Conexão ativa: {}", p.name))
+        }
+        "list_diagrams" => {
+            let list = diagrams::list(app)?;
+            if list.is_empty() {
+                return Ok("Nenhum diagrama ainda. Crie um com create_diagram.".into());
+            }
+            Ok(list
+                .iter()
+                .map(|d| format!("- {} | id={} | {} nó(s), {} aresta(s)", d.title, d.id, d.nodes, d.edges))
+                .collect::<Vec<_>>()
+                .join("\n"))
+        }
+        "get_diagram" => {
+            let d = match arg(args, "diagram") {
+                Some(want) => diagrams::find(app, want)?,
+                None => {
+                    let active = ui(app, "activeDiagram", json!({}), Duration::from_secs(5))
+                        .ok()
+                        .and_then(|v| v.get("id").and_then(Value::as_str).map(String::from));
+                    match active {
+                        Some(id) => diagrams::load(app, &id)?,
+                        None => {
+                            let first = diagrams::list(app)?.into_iter().next()
+                                .ok_or("Nenhum diagrama aberto nem salvo. Crie um com create_diagram.")?;
+                            diagrams::load(app, &first.id)?
+                        }
+                    }
+                }
+            };
+            Ok(diagrams::describe(&d))
+        }
+        "create_diagram" => {
+            let title = arg(args, "title").ok_or("Informe `title`.")?;
+            let mut d = diagrams::Diagram {
+                id: diagrams::new_id(), title: title.trim().into(), nodes: vec![], edges: vec![], updated_at: 0,
+            };
+            diagrams::apply(&mut d, args)?;
+            diagrams::store(app, &mut d)?;
+            diagrams::announce(app, &d.id, true);
+            Ok(format!("Diagrama criado e aberto na IDE.\n\n{}", diagrams::describe(&d)))
+        }
+        "update_diagram" => {
+            let want = arg(args, "diagram").ok_or("Informe `diagram`.")?;
+            let mut d = diagrams::find(app, want)?;
+            diagrams::apply(&mut d, args)?;
+            diagrams::store(app, &mut d)?;
+            diagrams::announce(app, &d.id, true);
+            Ok(format!("Diagrama atualizado na IDE.\n\n{}", diagrams::describe(&d)))
+        }
+        "open_diagram" => {
+            let want = arg(args, "diagram").ok_or("Informe `diagram`.")?;
+            let d = diagrams::find(app, want)?;
+            diagrams::announce(app, &d.id, true);
+            Ok(format!("\"{}\" aberto na IDE.", d.title))
         }
         _ => Err(format!("Ferramenta desconhecida: {name}")),
     }
