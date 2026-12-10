@@ -130,42 +130,19 @@ export interface McpUiRequest {
   args: Record<string, unknown>;
 }
 
-export type DiagramShape = "rect" | "round" | "ellipse" | "diamond" | "cylinder" | "note" | "text";
-export type DiagramColor = "default" | "accent" | "blue" | "green" | "yellow" | "red" | "purple" | "gray";
-
-export interface DiagramNode {
-  id: string;
-  label: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  shape: DiagramShape;
-  color: DiagramColor;
-}
-
-export interface DiagramEdge {
-  id: string;
-  from: string;
-  to: string;
-  label: string;
-  style: "solid" | "dashed";
-  arrow: "end" | "both" | "none";
-}
-
+/** An Excalidraw board. `skeleton`: the elements were written by an agent and still need converting. */
 export interface Diagram {
   id: string;
   title: string;
-  nodes: DiagramNode[];
-  edges: DiagramEdge[];
+  elements: unknown[];
+  skeleton: boolean;
   updatedAt: number;
 }
 
 export interface DiagramSummary {
   id: string;
   title: string;
-  nodes: number;
-  edges: number;
+  elements: number;
   updatedAt: number;
 }
 

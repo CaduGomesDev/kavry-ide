@@ -9,7 +9,7 @@ import { invalidateCatalog, registerSqlCompletion, setCompletionConnection } fro
 import { AnimatedIcon } from "../components/AnimatedIcon";
 import { HistoryModal, PlanView } from "../components/QueryExtras";
 import { formatSql, planTree } from "./sqlTools";
-import { recordRun } from "./historyStore";
+import { recordRun, saveQuery } from "./historyStore";
 import { IconButton } from "../components/IconButton";
 import { Select } from "../components/Select";
 
@@ -79,6 +79,18 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
   async function cancel() {
     const { activeId } = wbRef.current;
     if (activeId) api.cancelQuery(activeId).catch((e) => setError(String(e)));
+  }
+
+  /** Saves the selection (or the whole editor) in the query library. */
+  async function saveCurrent() {
+    const { activeId } = wbRef.current;
+    const sql = currentSql().trim();
+    if (!activeId) return setError("Selecione uma conexão na barra lateral para salvar a query.");
+    if (!sql) return;
+    const name = await appDialog.text("Nome da query salva (opcional):", "");
+    if (name === null) return;
+    saveQuery(sql, activeId, name.trim() || undefined);
+    setHistory(true);
   }
 
   function format() {
@@ -182,6 +194,7 @@ export function QueryPanel({ api: panel, params }: IDockviewPanelProps<QueryPara
         </div>
         <span className="spacer" />
         <IconButton label="Biblioteca de queries (histórico e salvas)" icon="history" className={history ? "on" : ""} onClick={() => setHistory(true)} />
+        <IconButton label="Salvar a query do editor na biblioteca" icon="star" disabled={!sqlText.trim()} onClick={saveCurrent} />
         <IconButton label="Formatar SQL (Shift+Alt+F)" icon="code" onClick={format} />
         <div className="qbar-limit" data-tooltip="Máximo de linhas trazidas por consulta nesta aba">
           <span>Limite</span>

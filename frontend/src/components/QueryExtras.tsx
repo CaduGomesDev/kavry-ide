@@ -76,7 +76,8 @@ export function HistoryModal({ conn, names, onPick, onRun, onClose }: HistoryPro
   const [allConns, setAllConns] = useState(false);
   useEffect(() => subscribeHistory(() => bump((n) => n + 1)), []);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Esc inside a nested dialog (e.g. the "save query" name prompt) must not close the library too.
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]") && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
@@ -91,6 +92,7 @@ export function HistoryModal({ conn, names, onPick, onRun, onClose }: HistoryPro
     ok: inTab.filter((e) => e.ok).length,
     failed: inTab.filter((e) => !e.ok).length,
   };
+  const scopeConn = allConns ? undefined : conn;
 
   async function star(e: HistoryEntry) {
     if (e.favorite) return setFavorite(e, false);
@@ -128,7 +130,8 @@ export function HistoryModal({ conn, names, onPick, onRun, onClose }: HistoryPro
             <input autoFocus placeholder="Buscar no SQL executado…" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
           <button className="ql-clear ai-hover" disabled={saved || counts.history === counts.saved}
-            onClick={async () => await appDialog.confirm("Limpar o histórico? As queries salvas ficam.") && clearHistory()}>
+            data-tooltip="Remove do histórico as queries não salvas"
+            onClick={async () => await appDialog.confirm(`Limpar o histórico${allConns ? " de todas as conexões" : ""}? As queries salvas ficam.`) && clearHistory(scopeConn)}>
             <AnimatedIcon name="trash" size={13} />Limpar
           </button>
         </div>
@@ -144,27 +147,30 @@ export function HistoryModal({ conn, names, onPick, onRun, onClose }: HistoryPro
 
         <ul className="ql-list">
           {list.map((e, i) => (
-            <li key={`${e.at}-${i}`} className={e.ok ? "" : "failed"} data-tooltip={e.sql.length > 2000 ? e.sql.slice(0, 2000) + "…" : e.sql}
-              onClick={() => { onPick(e.sql); onClose(); }} onDoubleClick={() => { onRun(e.sql); onClose(); }}>
+            <li key={`${e.at}-${i}`} className={`${e.ok ? "" : "failed"} ${e.favorite ? "fav" : ""}`} tabIndex={0}
+              data-tooltip={e.sql.length > 2000 ? e.sql.slice(0, 2000) + "…" : e.sql}
+              onClick={() => { onPick(e.sql); onClose(); }} onDoubleClick={() => { onRun(e.sql); onClose(); }}
+              onKeyDown={(ev) => { if (ev.target === ev.currentTarget && ev.key === "Enter") { onPick(e.sql); onClose(); } }}>
+              <div className="ql-body">
               <div className="ql-meta">
                 <span>{ago(e.at)}</span>
                 {e.ms !== undefined && <b>{fmtMs(e.ms)}</b>}
                 {!e.ok && <span className="ql-tag err">erro</span>}
                 {allConns && <span className="ql-tag">{names[e.conn] ?? "conexão removida"}</span>}
                 {e.name && <span className="ql-tag name">{e.name}</span>}
-                <span className="spacer" />
-                <span className="ql-actions">
-                  <IconButton label={e.favorite ? "Tirar das salvas" : "Salvar query"} icon="star" size={13}
-                    className={e.favorite ? "is-fav" : ""} onClick={(ev) => { ev.stopPropagation(); star(e); }} />
-                  <IconButton label="Remover" icon="trash" size={13} onClick={(ev) => { ev.stopPropagation(); removeEntry(e); }} />
-                </span>
               </div>
               <code>{e.sql.replace(/\s+/g, " ")}</code>
+              </div>
+              <div className="ql-side" onClick={(ev) => ev.stopPropagation()} onDoubleClick={(ev) => ev.stopPropagation()}>
+                <IconButton label={e.favorite ? "Tirar das salvas" : "Salvar query"} icon="star" size={15}
+                  className={`ql-star ${e.favorite ? "is-fav" : ""}`} onClick={() => star(e)} />
+                <IconButton label="Remover do histórico" icon="trash" size={14} className="ql-del" onClick={() => removeEntry(e)} />
+              </div>
             </li>
           ))}
           {list.length === 0 && (
             <li className="ql-empty muted">
-              {q ? "Nada encontrado." : saved ? "Nenhuma query salva. Use a estrela num item do histórico." : "Nenhuma query executada ainda."}
+              {q ? "Nada encontrado." : saved ? "Nenhuma query salva. Clique na estrela ao lado de uma query do histórico ou na estrela da barra do editor." : "Nenhuma query executada ainda."}
             </li>
           )}
         </ul>

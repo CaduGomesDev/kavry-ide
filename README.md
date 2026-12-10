@@ -19,6 +19,7 @@ Feito com **Tauri 2** (Rust) + **React/TypeScript**.
 - Grade de resultados virtualizada (limite de linhas configurável)
 - Conexões marcadas como **produção** só aceitam consultas de leitura
 - Layout estilo VS Code: consultas e terminais (Claude Code, Codex, gh, shell) são abas que podem ser arrastadas, divididas e redimensionadas; o layout é salvo entre sessões
+- Diagramas com o [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT), salvos no app; o Claude Code desenha e lê os diagramas pelo MCP
 - Conta: login com GitHub via `gh auth login` (o mesmo login serve para PRs e para os agentes)
 - Preferências (Ctrl+,): busca, temas Sistema/Ocre/Siena/Umbra, zoom, fontes, editor SQL (limite de linhas, timeout, confirmação de UPDATE/DELETE sem WHERE), agentes (comandos, shell, pasta) e conexões (importar/exportar sem senhas)
 

@@ -31,8 +31,19 @@ export function removeEntry(entry: HistoryEntry) {
   save(getHistory().filter((e) => e !== entry));
 }
 
-export function clearHistory() {
-  save(getHistory().filter((e) => e.favorite));
+/** Saves SQL as a favorite (also when it was never run); the same SQL on the same connection is reused. */
+export function saveQuery(sql: string, conn: string, name?: string) {
+  const key = sql.trim();
+  if (!key) return;
+  const list = getHistory();
+  const old = list.find((e) => e.sql.trim() === key && e.conn === conn);
+  if (old) return setFavorite(old, true, name);
+  save([{ sql: key, conn, at: Date.now(), ok: true, favorite: true, name }, ...list]);
+}
+
+/** Clears the non-favorites; with `conn`, only that connection's. */
+export function clearHistory(conn?: string | null) {
+  save(getHistory().filter((e) => e.favorite || (conn != null && e.conn !== conn)));
 }
 
 export function subscribeHistory(fn: () => void) {

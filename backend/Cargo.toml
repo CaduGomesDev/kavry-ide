@@ -1,6 +1,6 @@
 [package]
 name = "kavry"
-version = "0.2.15"
+version = "0.2.17"
 description = "Kavry - IDE de banco de dados com agentes"
 authors = ["CaduGomesDev"]
 edition = "2024"

@@ -955,23 +955,9 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 
 /* ---- Diagramas livres (usuário + agente via MCP) ---- */
 .dg-stage { position: relative; flex: 1; min-height: 0; display: flex; }
-.dg-canvas { outline: none; }
 .dg-title { min-width: 160px; max-width: 280px; font-weight: 600; }
-.dg-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; text-align: center; color: var(--muted); pointer-events: none; line-height: 1.6; }
+.dg-excal { flex: 1; min-width: 0; height: 100%; position: relative; }
 .dg-flash { color: var(--accent); font-size: 12px; }
-.dg-node { cursor: move; }
-.dg-shape { stroke-width: 1.5; }
-.dg-node.sel .dg-shape { stroke: var(--accent) !important; stroke-width: 2.2; }
-.dg-label { fill: var(--fg); font-size: 13px; user-select: none; }
-.dg-edge { fill: none; stroke: var(--muted); stroke-width: 1.6; color: var(--muted); pointer-events: none; }
-.dg-edge.sel { stroke: var(--accent); color: var(--accent); stroke-width: 2.2; }
-.dg-edge-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
-.dg-edge-bg { fill: var(--bg); }
-.dg-edge-label { fill: var(--muted); user-select: none; }
-.dg-handle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; cursor: crosshair; }
-.dg-edit { width: 100%; height: 100%; box-sizing: border-box; resize: none; border: none; outline: none;
-  background: transparent; color: var(--fg); font: 13px "Segoe UI", sans-serif; text-align: center; padding: 6px; }
 .sidebar-head-actions { display: inline-flex; align-items: center; gap: 2px; }
 
 /* ---- Barra da aba de query ---- */
@@ -1034,9 +1020,11 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .ql-seg button b, .ql-chip b { font-size: 11px; font-weight: 600; color: var(--muted); }
 .ql-seg button.on { background: var(--bg3); color: var(--fg); }
 .ql-seg button.on b, .ql-chip.on b { color: var(--accent); }
-.ql-search { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); transition: border-color .15s; }
-.ql-search:focus-within { border-color: var(--accent); }
-.ql-search input { border: 0; background: none; padding: 7px 0; outline: none; }
+/* `.modal label` empilha em coluna: o seletor precisa ser mais específico para manter ícone e campo na mesma linha. */
+.modal .ql-search { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 8px; padding: 0 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); font-size: 13px; transition: border-color .15s, box-shadow .15s; }
+.modal .ql-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.modal .ql-search svg { flex: none; }
+.modal .ql-search input, .modal .ql-search input:focus { flex: 1; min-width: 0; width: auto; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 7px 0; outline: none; color: var(--fg); }
 .ql-clear { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .ql-clear:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
@@ -1044,8 +1032,11 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .ql-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; background: var(--bg); color: var(--muted); }
 .ql-chip.on { color: var(--fg); background: var(--bg3); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
 .ql-list { list-style: none; margin: 0; padding: 0 12px 12px 18px; overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-.ql-list li { display: flex; flex-direction: column; gap: 4px; padding: 7px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
-.ql-list li:hover { background: var(--bg3); border-color: var(--border); }
+.ql-list li { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+.ql-list li:hover, .ql-list li:focus-visible { background: var(--bg3); border-color: var(--border); outline: none; }
+.ql-list li.fav { border-left-color: color-mix(in srgb, #FBBF24 60%, transparent); }
+.ql-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ql-side { flex: none; display: flex; align-items: center; gap: 2px; }
 .ql-list li.failed code { color: color-mix(in srgb, var(--danger) 70%, var(--fg)); }
 .ql-list li code { font-family: Consolas, monospace; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ql-meta { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 12px; color: var(--muted); }
@@ -1053,14 +1044,13 @@ kbd { font-family: Consolas, monospace; font-size: 11px; padding: 1px 6px; borde
 .ql-tag { padding: 0 7px; border-radius: 6px; font-size: 11px; background: var(--bg); border: 1px solid var(--border); }
 .ql-tag.err { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .ql-tag.name { color: var(--fg); }
-.ql-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
-.ql-list li:hover .ql-actions, .ql-actions:has(.is-fav) { opacity: 1; }
-.ql-actions .icon-btn { width: 24px; height: 24px; }
-.ql-actions .is-fav { color: #FBBF24; }
-.ql-actions .is-fav svg { fill: currentColor; }
-.ql-list li.ql-empty { cursor: default; align-items: center; padding: 40px 10px; background: none; border: 0; }
-.dg-swatch-opt { display: inline-flex; align-items: center; gap: 8px; }
-.dg-swatch-opt i { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid; flex: none; }
+.ql-side .icon-btn { width: 28px; height: 28px; }
+.ql-side .ql-del { opacity: 0; transition: opacity .12s; }
+.ql-list li:hover .ql-del, .ql-list li:focus-within .ql-del { opacity: 1; }
+.ql-side .ql-star:hover { color: #FBBF24; }
+.ql-side .is-fav { color: #FBBF24; }
+.ql-side .is-fav svg { fill: currentColor; }
+.ql-list li.ql-empty { cursor: default; align-items: center; justify-content: center; text-align: center; padding: 40px 10px; background: none; border: 0; }
 
 .modal.kavry-dialog {
   color: var(--fg);

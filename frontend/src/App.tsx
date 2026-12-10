@@ -30,7 +30,7 @@ import { ErPanel, ErParams, OPEN_TABLE_EVENT } from "./workbench/ErPanel";
 import { DesignerPanel, DesignerParams } from "./workbench/DesignerPanel";
 import { TablePanel, TableParams } from "./workbench/TablePanel";
 import { TerminalPanel, TerminalParams } from "./workbench/TerminalPanel";
-import { DIAGRAM_CHANGED, DiagramPanel, DiagramParams } from "./workbench/DiagramPanel";
+import { DIAGRAM_CHANGED, DiagramPanel, DiagramParams } from "./workbench/DiagramLazy";
 import { DiagramSummary } from "./api";
 import { disposeTerminal } from "./workbench/terminalStore";
 import "./App.css";
@@ -397,7 +397,7 @@ export default function App() {
   const diagramCommands: Command[] = [
     { id: "dg-new", group: "Diagrama", label: "Novo diagrama", run: newDiagram },
     ...diagrams.map((d) => ({
-      id: `dg-${d.id}`, group: "Diagrama", label: d.title, hint: `${d.nodes} caixa(s)`,
+      id: `dg-${d.id}`, group: "Diagrama", label: d.title, hint: `${d.elements} elemento(s)`,
       run: () => openDiagramBoard(d.id, d.title),
     })),
   ];

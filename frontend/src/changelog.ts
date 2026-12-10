@@ -1,6 +1,23 @@
 /** Histórico de versões exibido em Preferências → Versões. A mais recente primeiro. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: "0.2.17",
+    date: "2026-12-10",
+    notes: [
+      "Diagramas agora usam o Excalidraw, o editor de diagramas open source: formas, setas coladas nas caixas, texto livre, desenho à mão e zoom.",
+      "Os diagramas que você já tinha foram migrados, e o Claude Code continua desenhando e lendo pelo MCP.",
+    ],
+  },
+  {
+    version: "0.2.16",
+    date: "2026-12-10",
+    notes: [
+      "Biblioteca de queries: campo de busca corrigido (ícone e texto na mesma linha) e estrela de salvar ao lado de cada query.",
+      "Nova estrela na barra do editor salva a query atual (ou a seleção) direto na biblioteca.",
+      "Limpar o histórico respeita a conexão filtrada; Esc no nome da query não fecha mais a biblioteca.",
+    ],
+  },
+  {
     version: "0.2.15",
     date: "2026-12-09",
     notes: [

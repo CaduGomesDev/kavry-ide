@@ -264,12 +264,12 @@ fn tools() -> Value {
         },
         {
             "name": "list_diagrams",
-            "description": "Lista os diagramas (quadros de caixas e setas) salvos no Kavry.",
+            "description": "Lista os diagramas (quadros do Excalidraw com caixas e setas) salvos no Kavry.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "get_diagram",
-            "description": "Lê um diagrama: nós (id, texto, forma, cor, posição, tamanho) e arestas. Inclui o que o usuário desenhou ou moveu na IDE. Sem `diagram`, lê o diagrama ativo na IDE.",
+            "description": "Lê um diagrama: nós (id, texto, forma, cor, posição, tamanho) e arestas. Inclui o que o usuário desenhou ou moveu na IDE; desenhos à mão livre, linhas e imagens só são contados. Sem `diagram`, lê o diagrama ativo na IDE.",
             "inputSchema": { "type": "object", "properties": { "diagram": diagram } }
         },
         {
@@ -405,7 +405,7 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, 
             }
             Ok(list
                 .iter()
-                .map(|d| format!("- {} | id={} | {} nó(s), {} aresta(s)", d.title, d.id, d.nodes, d.edges))
+                .map(|d| format!("- {} | id={} | {} elemento(s)", d.title, d.id, d.elements))
                 .collect::<Vec<_>>()
                 .join("\n"))
         }
@@ -426,25 +426,23 @@ async fn call_tool(app: &AppHandle, name: &str, args: &Value) -> Result<String, 
                     }
                 }
             };
-            Ok(diagrams::describe(&d))
+            Ok(diagrams::describe_scene(&d))
         }
         "create_diagram" => {
             let title = arg(args, "title").ok_or("Informe `title`.")?;
-            let mut d = diagrams::Diagram {
-                id: diagrams::new_id(), title: title.trim().into(), nodes: vec![], edges: vec![], updated_at: 0,
-            };
-            diagrams::apply(&mut d, args)?;
+            let mut d = diagrams::new_scene(title);
+            diagrams::apply_scene(&mut d, args)?;
             diagrams::store(app, &mut d)?;
             diagrams::announce(app, &d.id, true);
-            Ok(format!("Diagrama criado e aberto na IDE.\n\n{}", diagrams::describe(&d)))
+            Ok(format!("Diagrama criado e aberto na IDE.\n\n{}", diagrams::describe_scene(&d)))
         }
         "update_diagram" => {
             let want = arg(args, "diagram").ok_or("Informe `diagram`.")?;
             let mut d = diagrams::find(app, want)?;
-            diagrams::apply(&mut d, args)?;
+            diagrams::apply_scene(&mut d, args)?;
             diagrams::store(app, &mut d)?;
             diagrams::announce(app, &d.id, true);
-            Ok(format!("Diagrama atualizado na IDE.\n\n{}", diagrams::describe(&d)))
+            Ok(format!("Diagrama atualizado na IDE.\n\n{}", diagrams::describe_scene(&d)))
         }
         "open_diagram" => {
             let want = arg(args, "diagram").ok_or("Informe `diagram`.")?;
