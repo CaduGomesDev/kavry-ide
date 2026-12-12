@@ -5,31 +5,44 @@
   </picture>
 </p>
 
-# Kavry
+<p align="center">
+  IDE de <b>PostgreSQL</b> com o Claude Code, o Codex e o GitHub CLI rodando dentro do app.
+</p>
 
-IDE de banco de dados (estilo Navicat) com agentes de código integrados: Claude Code, Codex e GitHub CLI rodando em terminais reais dentro do app.
+<p align="center">
+  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2" />
+  <img src="https://img.shields.io/badge/Rust-backend-000000?logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/PostgreSQL-banco-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+</p>
 
-Feito com **Tauri 2** (Rust) + **React/TypeScript**.
+<p align="center">
+  <a href="https://ide.kavry.com.br"><b>⬇️ Baixar o Kavry</b></a>
+</p>
 
-## Recursos (MVP)
+<p align="center">
+  <img src="docs/screenshot.png" width="100%" alt="Kavry com a lista de conexões e o Claude Code aberto, com dados de exemplo" />
+</p>
 
-- **PostgreSQL**: perfis de conexão; senha guardada no cofre do sistema (Windows Credential Manager / Keychain), nunca em disco
-- Árvore de objetos: schemas → tabelas/views → colunas (duplo clique na tabela abre os dados)
-- Editor SQL (Monaco) — `Ctrl+Enter` / `F5` executa a seleção ou o script inteiro; vários statements geram várias abas de resultado
-- Grade de resultados virtualizada (limite de linhas configurável)
-- Conexões marcadas como **produção** só aceitam consultas de leitura
-- Layout estilo VS Code: consultas e terminais (Claude Code, Codex, gh, shell) são abas que podem ser arrastadas, divididas e redimensionadas; o layout é salvo entre sessões
-- Diagramas com o [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT), salvos no app; o Claude Code desenha e lê os diagramas pelo MCP
-- Conta: login com GitHub via `gh auth login` (o mesmo login serve para PRs e para os agentes)
-- Preferências (Ctrl+,): busca, temas Sistema/Ocre/Siena/Umbra, zoom, fontes, editor SQL (limite de linhas, timeout, confirmação de UPDATE/DELETE sem WHERE), agentes (comandos, shell, pasta) e conexões (importar/exportar sem senhas)
+## ✨ Recursos
 
-## Pré-requisitos
+| Área | O que tem |
+| --- | --- |
+| 📝 **Editor SQL** | Monaco, biblioteca de queries, histórico e plano de execução |
+| 📋 **Grade de dados** | Edição direto na grade, importação de CSV e exportação |
+| 🌳 **Estrutura** | Schemas, tabelas, views, funções, tipos e gatilhos; editor de tabelas e DDL |
+| 🗺️ **Diagramas** | Diagrama ER e desenho livre com [Excalidraw](https://github.com/excalidraw/excalidraw) |
+| 🔍 **Administração** | Monitor do servidor, comparação de schemas, backup e restauração |
+| 🤖 **Agentes de código** | Claude Code, Codex, `gh` e shell em abas de terminal |
+| 🔐 **Segurança** | Senhas no cofre do sistema, TLS, túnel SSH e produção somente leitura |
+
+## 🚀 Rodando
+
+Requisitos:
 
 - Node 20+ e pnpm
 - Rust (rustup) e, no Windows, Visual Studio Build Tools com C++
-- `claude`, `codex` e `gh` instalados no PATH para usar o painel de agentes
-
-## Rodando
+- `claude`, `codex` e `gh` no PATH, para usar o painel de agentes
 
 ```bash
 pnpm install:frontend
@@ -39,18 +52,40 @@ pnpm tauri build    # instalador
 
 > `backend/.cargo/config.toml` limita a compilação a 2 jobs para não estourar memória no Windows. Aumente se tiver folga.
 
-## Login
+### Atalhos
 
-Ao abrir, o Kavry pede login com **GitHub** ou **Google** (sem cadastro nem senha).
+| Atalho | Ação |
+| --- | --- |
+| `Ctrl+Enter` / `F5` | Executa a seleção ou o script |
+| `Ctrl+E` | Plano de execução |
+| `Ctrl+,` | Preferências |
 
-- **GitHub**: usa o GitHub CLI (`gh auth login --web`); o app mostra o código para digitar no navegador.
-- **Google**: OAuth para apps desktop (PKCE + retorno em `127.0.0.1`). Só o perfil (nome, e-mail, foto) é salvo,
-  em `google-account.json` na pasta de dados do app; nenhum token fica guardado.
+## 🤖 MCP do Kavry
 
-### Configurar o Google
+O Kavry roda um servidor MCP local (`http://127.0.0.1:47821/mcp`, protegido por token). O Claude Code aberto pelo app já entra conectado.
 
-1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), configure a tela de consentimento
-   OAuth e crie um **ID do cliente OAuth** do tipo **App para computador**.
+| Ferramenta | O que faz |
+| --- | --- |
+| `list_connections`, `set_active_connection` | Lista e troca a conexão ativa |
+| `list_schemas`, `list_tables`, `describe_table` | Explora o schema |
+| `run_query` | SQL somente leitura |
+| `execute_sql` | SQL de escrita, **com sua aprovação**; produção sempre recusa |
+| `open_query_tab`, `get_editor` | Abre e lê abas de consulta |
+| `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `open_diagram` | Lê e desenha diagramas |
+
+Para usar fora do Kavry: Preferências → IA e terminais → copiar o comando `claude mcp add ...`.
+
+## 🔑 Login
+
+O app pede login com **GitHub** ou **Google** (sem cadastro nem senha).
+
+- **GitHub:** usa o GitHub CLI (`gh auth login --web`).
+- **Google:** OAuth para apps desktop (PKCE). Só nome, e-mail e foto são salvos no computador; nenhum token fica guardado.
+
+<details>
+<summary>Configurar o login com Google ao compilar</summary>
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), configure a tela de consentimento OAuth e crie um **ID do cliente OAuth** do tipo **App para computador**.
 2. Defina as variáveis antes de rodar ou compilar (no build elas ficam embutidas no app):
 
 ```powershell
@@ -61,39 +96,13 @@ pnpm tauri dev
 
 Sem elas, o botão "Continuar com Google" avisa que o login não está configurado.
 
-## Estrutura
+</details>
+
+## 🗂️ Estrutura
 
 ```
-frontend/             React (UI) com Vite
-  src/api.ts          ponte com os comandos Rust
-  src/components/     Sidebar, ResultGrid, Terminal, AgentPanel, ConnectionDialog
-backend/              Rust (Tauri)
-  src/profiles.rs     perfis + cofre de senhas
-  src/db.rs           conexões e queries Postgres (tokio-postgres)
-  src/pty.rs          terminais reais (ConPTY) para os agentes
+frontend/   interface (React + Vite)
+backend/    app desktop em Rust (Tauri): conexões, cofre de senhas, terminais e MCP
+landing/    página de apresentação e download
+scripts/    publicação de novas versões
 ```
-
-## MCP do Kavry
-
-O Kavry roda um servidor MCP local (`http://127.0.0.1:47821/mcp`, token em `%APPDATA%/com.cadu-gomes.kavry/mcp-token`).
-O Claude Code aberto pelo botão da barra superior já entra conectado (`--mcp-config`). Ferramentas:
-
-| Ferramenta | O que faz |
-|---|---|
-| `list_connections` | conexões salvas, abertas, ativa e de produção |
-| `list_schemas`, `list_tables`, `describe_table` | explorar o schema |
-| `run_query` | SQL somente leitura, devolve as linhas |
-| `execute_sql` | SQL de escrita — o usuário aprova na IDE; produção sempre recusa |
-| `open_query_tab` | abre uma aba de consulta com SQL (opcionalmente executando) |
-| `get_editor` | SQL da aba ativa e conexão ativa |
-| `set_active_connection` | troca a conexão ativa |
-
-Para usar fora do Kavry: Preferências → IA e terminais → copiar o comando `claude mcp add ...`.
-
-## Próximos passos
-
-- TLS/SSL nas conexões e túnel SSH
-- Edição inline na grade, exportação CSV/JSON/XLSX
-- Autocomplete de SQL a partir do schema
-- Diagrama ER
-- MCP também no Codex
