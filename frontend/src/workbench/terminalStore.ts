@@ -6,6 +6,7 @@ import { Terminal as XTerm, ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import { api } from "../api";
+import { isWindows } from "../platform";
 
 export const DARK: ITheme = { background: "#00000000", foreground: "#F4F4F5", cursor: "#9F1239", selectionBackground: "#9F123955" };
 export const LIGHT: ITheme = { background: "#00000000", foreground: "#18181B", cursor: "#9F1239", selectionBackground: "#9F123944" };
@@ -35,7 +36,7 @@ function create(key: string, o: TermOptions): Session {
     // Keep history, and tell xterm the output comes from Windows ConPTY so
     // its repaints do not wipe what scrolled off the screen.
     scrollback: 10000,
-    windowsPty: navigator.userAgent.includes("Windows") ? { backend: "conpty", buildNumber: 19045 } : undefined,
+    windowsPty: isWindows ? { backend: "conpty", buildNumber: 19045 } : undefined,
     theme: o.light ? LIGHT : DARK });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -47,8 +48,9 @@ function create(key: string, o: TermOptions): Session {
   // Full-screen apps (Claude Code, Codex) draw on the alternate screen and do
   // their own scrolling. On Windows, ConPTY does not deliver mouse wheel
   // events to them, so the wheel did nothing: send Page Up / Page Down.
+  // Elsewhere xterm already sends them the wheel.
   let wheel = 0;
-  term.attachCustomWheelEventHandler((e) => {
+  if (isWindows) term.attachCustomWheelEventHandler((e) => {
     const fullScreen = term.buffer.active.type === "alternate" || term.modes.mouseTrackingMode !== "none";
     if (!fullScreen || !s.ptyId) return true;
     wheel += e.deltaY;
@@ -62,17 +64,22 @@ function create(key: string, o: TermOptions): Session {
   term.onResize(({ cols, rows }) => s.ptyId && api.ptyResize(s.ptyId, cols, rows));
 
   (async () => {
+    // Listen first: the program may print before the spawn call returns.
+    const id = crypto.randomUUID();
+    s.unlisten.push(await listen<string>(`pty://output/${id}`, (e) => term.write(e.payload)));
+    s.unlisten.push(await listen(`pty://exit/${id}`, () => term.writeln("\r\n\x1b[90m[processo encerrado]\x1b[0m")));
+    // Closed while the listeners were being set up.
+    if (s.disposed) return s.unlisten.forEach((u) => u());
     try {
-      s.ptyId = await api.ptySpawn(o.program, o.args, term.cols, term.rows, o.cwd);
+      await api.ptySpawn(id, o.program, o.args, term.cols, term.rows, o.cwd);
+      s.ptyId = id;
     } catch (e) {
       term.writeln(`\x1b[31mFalha ao iniciar ${o.program || "shell"}: ${e}\x1b[0m`);
       return;
     }
-    if (s.disposed) return void api.ptyKill(s.ptyId);
-    s.unlisten.push(await listen<string>(`pty://output/${s.ptyId}`, (e) => term.write(e.payload)));
-    s.unlisten.push(await listen(`pty://exit/${s.ptyId}`, () => term.writeln("\r\n\x1b[90m[processo encerrado]\x1b[0m")));
+    if (s.disposed) return void api.ptyKill(id);
     // The terminal may have been sized before the pty existed.
-    api.ptyResize(s.ptyId, term.cols, term.rows);
+    api.ptyResize(id, term.cols, term.rows);
   })();
   return s;
 }

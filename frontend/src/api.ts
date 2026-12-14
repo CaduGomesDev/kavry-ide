@@ -209,8 +209,10 @@ export const api = {
   runQuery: (id: string, sql: string, maxRows?: number) =>
     invoke<QueryResult[]>("run_query", { id, sql, maxRows: maxRows ?? null }),
 
-  ptySpawn: (program: string, args: string[], cols: number, rows: number, cwd?: string) =>
-    invoke<string>("pty_spawn", { program, args, cwd: cwd ?? null, cols, rows }),
+  openLink: (url: string) => invoke<void>("open_link", { url }),
+
+  ptySpawn: (id: string, program: string, args: string[], cols: number, rows: number, cwd?: string) =>
+    invoke<void>("pty_spawn", { id, program, args, cwd: cwd ?? null, cols, rows }),
   ptyWrite: (id: string, data: string) => invoke<void>("pty_write", { id, data }),
   ptyResize: (id: string, cols: number, rows: number) =>
     invoke<void>("pty_resize", { id, cols, rows }),

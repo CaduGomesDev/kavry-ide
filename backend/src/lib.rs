@@ -1,11 +1,13 @@
 mod account;
 mod backup;
+mod child_env;
 mod db;
 mod design;
 mod diagrams;
 mod er;
 mod files;
 mod google;
+mod links;
 mod mcp;
 mod objects;
 mod profiles;
@@ -26,6 +28,7 @@ pub fn run() {
         .manage(settings::SettingsState::default())
         .manage(mcp::McpState::default())
         .setup(|app| {
+            child_env::warm_up();
             mcp::start(app.handle().clone());
             Ok(())
         })
@@ -48,6 +51,7 @@ pub fn run() {
             backup::restore_database,
             objects::object_ddl,
             files::write_text_file,
+            links::open_link,
             files::read_text_file,
             db::run_query,
             pty::pty_spawn,

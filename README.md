@@ -41,7 +41,9 @@
 Requisitos:
 
 - Node 20+ e pnpm
-- Rust (rustup) e, no Windows, Visual Studio Build Tools com C++
+- Rust (rustup)
+- No Windows, Visual Studio Build Tools com C++
+- No Linux (Ubuntu/Debian): `sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils`
 - `claude`, `codex` e `gh` no PATH, para usar o painel de agentes
 
 ```bash
@@ -51,6 +53,14 @@ pnpm tauri build    # instalador
 ```
 
 > `backend/.cargo/config.toml` limita a compilação a 2 jobs para não estourar memória no Windows. Aumente se tiver folga.
+
+### Linux
+
+`pnpm tauri build` gera um `.deb` e um AppImage. Para distribuir, use os pacotes do workflow **Pacotes Linux** (GitHub → Actions): ele compila no Ubuntu 22.04, e o resultado também abre nos sistemas mais antigos. Depois, `scripts/publicar-linux.sh` assina e publica.
+
+- As senhas ficam no chaveiro do sistema (Secret Service), como o GNOME Keyring ou o KWallet.
+- O AppImage precisa do FUSE 2 (`libfuse2t64` no Ubuntu 24.04 ou mais novo). O `.deb` não precisa.
+- O desfoque do efeito de vidro só existe no Windows.
 
 ### Atalhos
 

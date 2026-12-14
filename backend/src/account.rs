@@ -17,16 +17,27 @@ pub struct Account {
     public_repos: u64,
 }
 
-fn gh(args: &[&str]) -> std::io::Result<std::process::Output> {
+/// `gh` with the user's environment and, on Windows, no console window.
+fn gh_command(args: &[&str]) -> Command {
     let mut cmd = Command::new("gh");
     cmd.args(args);
+    for (key, value) in crate::child_env::changes() {
+        match value {
+            Some(v) => cmd.env(key, v),
+            None => cmd.env_remove(key),
+        };
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.output()
+    cmd
+}
+
+fn gh(args: &[&str]) -> std::io::Result<std::process::Output> {
+    gh_command(args).output()
 }
 
 /// `None` when gh is installed but nobody is logged in.
@@ -77,16 +88,10 @@ pub async fn github_login() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
         use std::io::{BufRead, BufReader, Write};
         use std::process::Stdio;
-        let mut cmd = Command::new("gh");
-        cmd.args(["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"])
-            .stdin(Stdio::piped())
+        let mut cmd = gh_command(&["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"]);
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
         let mut child = cmd.spawn().map_err(|_| {
             "GitHub CLI (gh) não encontrado. Instale em https://cli.github.com".to_string()
         })?;
@@ -122,5 +127,7 @@ pub async fn github_login() -> Result<String, String> {
 pub fn machine_name() -> String {
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
+        // Shells set HOSTNAME but do not export it, so on Linux ask the kernel.
+        .or_else(|_| std::fs::read_to_string("/proc/sys/kernel/hostname").map(|s| s.trim().to_string()))
         .unwrap_or_else(|_| "Este computador".into())
 }

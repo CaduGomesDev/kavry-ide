@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
 import { api } from "../api";
 import { Session } from "../session";
@@ -74,7 +73,7 @@ export function AccountModal({ session, connectionCount, onClose, onSwitch, onLo
                 <dt>Usuário</dt><dd>@{github.login}</dd>
                 <dt>Membro do GitHub desde</dt><dd>{date(github.createdAt)}</dd>
                 <dt>Perfil</dt>
-                <dd><a className="am-link" onClick={() => openUrl(github.htmlUrl)}>{github.htmlUrl.replace("https://", "")}</a></dd>
+                <dd><a className="am-link" onClick={() => api.openLink(github.htmlUrl)}>{github.htmlUrl.replace("https://", "")}</a></dd>
                 <dt>Repositórios públicos</dt><dd>{github.publicRepos}</dd>
               </dl>
             </>

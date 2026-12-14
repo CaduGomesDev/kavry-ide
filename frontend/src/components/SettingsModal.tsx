@@ -1,5 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { save } from "@tauri-apps/plugin-dialog";
 import { api, McpInfo, Profile, Settings } from "../api";
+import { isWindows } from "../platform";
 import { ThemeChoice, themeChoice } from "../theme";
 import { AnimatedIcon } from "./AnimatedIcon";
 import { IconButton } from "./IconButton";
@@ -82,15 +84,16 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
     window.addEventListener("mouseup", up);
   }
 
-  function exportProfiles() {
+  async function exportProfiles() {
     // Passwords live in the OS keychain and are never exported.
-    const blob = new Blob([JSON.stringify(profiles, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "kavry-conexoes.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setMsg(`${profiles.length} conexão(ões) exportada(s), sem senhas.`);
+    const path = await save({ defaultPath: "kavry-conexoes.json", filters: [{ name: "JSON", extensions: ["json"] }] });
+    if (!path) return;
+    try {
+      await api.writeTextFile(path, JSON.stringify(profiles, null, 2));
+      setMsg(`${profiles.length} conexão(ões) exportada(s), sem senhas.`);
+    } catch (e) {
+      setMsg(`Não foi possível exportar: ${e}`);
+    }
   }
 
   async function importProfiles(file: File) {
@@ -150,7 +153,9 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
     ...(s.appearance.glass ? [
       {
         section: "appearance" as SectionId, title: "Opacidade do vidro", keywords: "transparência opacidade vidro",
-        desc: "Quanto o app cobre do desktop. Com o desfoque ligado, o que fica atrás vira borrão e dá para descer abaixo do padrão (85%); sem ele, o texto dos outros programas começa a competir com o do app.",
+        desc: isWindows
+          ? "Quanto o app cobre do desktop. Com o desfoque ligado, o que fica atrás vira borrão e dá para descer abaixo do padrão (85%); sem ele, o texto dos outros programas começa a competir com o do app."
+          : "Quanto o app cobre do desktop. Abaixo do padrão (85%), o texto dos outros programas começa a competir com o do app.",
         control: (
           <div className="glass-range">
             <input type="range" min={20} max={100} value={s.appearance.glassOpacity ?? 85}
@@ -159,15 +164,16 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
           </div>
         ),
       },
-      {
+      // Only Windows can blur what is behind the window.
+      ...(isWindows ? [{
         section: "appearance" as SectionId, title: "Desfocar o fundo do vidro", keywords: "blur desfoque acrylic vidro",
         desc: "Desfoca o desktop e as janelas atrás do app (o Acrylic do Windows), em vez de deixá-los nítidos. Fora de foco, o Windows troca o desfoque por uma cor lisa. Se a janela travar ao arrastar ou redimensionar (Windows 10), desligue.",
         control: <Toggle on={s.appearance.glassBlur ?? true} onChange={(v) => set("appearance", "glassBlur", v)} />,
-      },
+      }] : []),
     ] : []),
     {
       section: "appearance", title: "Animações", keywords: "movimento efeitos micro-interações reduzir acessibilidade",
-      desc: "Efeitos de hover, ícones animados e transições. \"Seguir o sistema\" desliga quando o Windows está com animações desativadas.",
+      desc: "Efeitos de hover, ícones animados e transições. \"Seguir o sistema\" desliga quando o sistema está com animações desativadas.",
       control: (
         <div className="segmented">
           {([["on", "Ligadas"], ["system", "Seguir o sistema"], ["off", "Desligadas"]] as const).map(([v, l]) => (
@@ -240,7 +246,7 @@ export function SettingsModal({ settings, profiles, onClose, onChange, onProfile
     {
       section: "ai", title: "Shell padrão", keywords: "powershell pwsh bash cmd terminal github gh",
       desc: "Usado nas abas Shell e GitHub. Vazio usa o padrão do sistema.",
-      control: <input className="w-wide" placeholder="powershell, pwsh, bash…" value={s.agents.shell} onChange={(e) => set("agents", "shell", e.target.value)} />,
+      control: <input className="w-wide" placeholder={isWindows ? "powershell, pwsh, bash…" : "bash, zsh, fish…"} value={s.agents.shell} onChange={(e) => set("agents", "shell", e.target.value)} />,
     },
     {
       section: "ai", title: "Pasta de trabalho", keywords: "diretório cwd pasta agentes",
