@@ -12,7 +12,6 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, time::Duration};
 use tauri::{AppHandle, Manager};
-use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -124,7 +123,7 @@ pub async fn google_login(app: AppHandle) -> Result<GoogleAccount, String> {
             percent_encode(&redirect),
             percent_encode("openid email profile"),
         );
-        app2.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
+        crate::links::open_link(app2.clone(), url)?;
 
         let code = loop {
             let req = server

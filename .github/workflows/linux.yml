@@ -1,0 +1,55 @@
+name: Pacotes Linux
+
+# Gera o .deb e o AppImage. Roda no Ubuntu 22.04 de propósito: um pacote
+# compilado num sistema mais novo não abre nos mais antigos (glibc).
+# A assinatura é feita depois, por scripts/publicar-linux.sh, para a chave
+# privada não precisar ficar no GitHub.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pacotes:
+    name: deb + AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependências do sistema (Tauri)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install:frontend --frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Pacotes
+        env:
+          KAVRY_GOOGLE_CLIENT_ID: ${{ secrets.KAVRY_GOOGLE_CLIENT_ID }}
+          KAVRY_GOOGLE_CLIENT_SECRET: ${{ secrets.KAVRY_GOOGLE_CLIENT_SECRET }}
+        run: pnpm tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kavry-linux
+          if-no-files-found: error
+          path: |
+            backend/target/release/bundle/deb/*.deb
+            backend/target/release/bundle/appimage/*.AppImage

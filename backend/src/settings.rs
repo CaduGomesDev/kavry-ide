@@ -20,7 +20,7 @@ pub struct Appearance {
     pub glass: bool,
     /// Percent of the surface kept opaque while glass is on.
     pub glass_opacity: u8,
-    /// Blur what is behind the window (Windows Acrylic).
+    /// Blur what is behind the window (Windows Acrylic; no effect on Linux).
     pub glass_blur: bool,
     pub editor_font_size: u8,
     pub terminal_font_size: u8,

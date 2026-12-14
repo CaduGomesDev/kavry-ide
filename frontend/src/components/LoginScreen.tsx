@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { AnimatedIcon } from "./AnimatedIcon";
 import "../App.css";
@@ -112,7 +111,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
       setCode(c);
       copy(c);
       // gh's own browser launch is unreliable without a terminal: open the code page ourselves.
-      openUrl("https://github.com/login/device").catch(() => {});
+      api.openLink("https://github.com/login/device").catch(() => {});
       poll.current = window.setInterval(async () => {
         const a = await api.githubAccount().catch(() => null);
         if (a) { window.clearInterval(poll.current); onLoggedIn(); }
@@ -163,7 +162,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
               <span className={copied ? "lp-hint ok" : "lp-hint"}>{copied ? "Código copiado ✓" : "Clique no código para copiar"}</span>
               <div className="lp-wait"><span className="login-spinner" />Aguardando confirmação do GitHub…</div>
               <div className="lp-links">
-                <button className="link-btn" onClick={() => openUrl("https://github.com/login/device")}>Abrir página novamente</button>
+                <button className="link-btn" onClick={() => api.openLink("https://github.com/login/device")}>Abrir página novamente</button>
                 <button className="link-btn" onClick={cancel}>Cancelar</button>
               </div>
             </>
@@ -186,7 +185,7 @@ export function LoginScreen({ onLoggedIn }: Props) {
               {error && (
                 <p className="login-error" role="alert">
                   {ghMissing ? "Para entrar com GitHub, instale o GitHub CLI (gh) e tente de novo." : error}
-                  {ghMissing && <><br /><button className="link-btn" onClick={() => openUrl("https://cli.github.com")}>Baixar GitHub CLI</button></>}
+                  {ghMissing && <><br /><button className="link-btn" onClick={() => api.openLink("https://cli.github.com")}>Baixar GitHub CLI</button></>}
                 </p>
               )}
               <p className="lp-foot">Sem cadastro e sem senha: você entra com a conta do provedor.</p>
